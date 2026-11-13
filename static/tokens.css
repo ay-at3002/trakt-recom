@@ -1,0 +1,85 @@
+/* Design tokens. Components in style.css use only these; the only hard-coded colours are the always-dark hero and poster overlays. */
+:root {
+  --font: Figtree, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* type scale */
+  --t-2xs: 11px; --t-xs: 12px; --t-sm: 13px; --t-base: 15px; --t-md: 17px; --t-lg: 20px; --t-xl: 28px;
+  --t-chart: 12px;
+  --t-2xl: clamp(34px, 4.6vw, 58px);
+
+  /* space (4px base) */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+
+  /* radii */
+  --r-sm: 8px; --r-md: 12px; --r-lg: 18px; --r-pill: 999px;
+
+  /* motion */
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --d-fast: 150ms; --d-med: 280ms; --d-slow: 640ms;
+
+  /* brand. --red is for logo, bars, rings, borders (non-text). Filled controls with white text use --red-fill (5.16:1). */
+  --red: #ed1c24; --red-hover: #ff3d44; --red-press: #c9151c;
+  --red-fill: #d9141b; --red-fill-hover: #c4141b; --red-fill-press: #a80f15;
+  --ok: #3fb950;
+  --max: 1320px;
+  --track-h: 372px;   /* real height of a live tile row: placeholder and track share it so rows do not shift */
+}
+
+:root, [data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e0e10;
+  --surface: #17171a;
+  --surface-2: #212125;
+  --surface-3: #2b2b30;
+  --line: rgba(255, 255, 255, .09);
+  --line-strong: rgba(255, 255, 255, .2);
+  --field-border: #8a8a93;
+  --text: #fff;
+  --text-2: #cfcfd5;
+  --muted: #9a9aa3;
+  --bar: rgba(12, 12, 14, .96);
+  --red-text: #ff5159;
+  --red-text-strong: #ff6a71;   /* red text on the lighter active search row: 5.06:1 */
+  --accent-soft: rgba(237, 28, 36, .18);
+  --warn-text: #f5b942;
+  --warn-bg: rgba(245, 185, 66, .18);
+  --toast-accent: #c4141b;      /* toast is white in dark theme: 6.06:1 */
+  --c2: #ff7a45; --c3: #f5b942; --c4: #b4b4bc; --c5: #8a8a93;   /* chart palette */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .45);
+  --shadow-2: 0 10px 28px rgba(0, 0, 0, .45);
+  --shadow-3: 0 22px 56px rgba(0, 0, 0, .6);
+  --scrim: rgba(0, 0, 0, .66);
+  --inverse-bg: #fff;
+  --inverse-fg: #121214;
+  --skel-a: #17171a; --skel-b: #26262b;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f4f6;
+  --surface: #ffffff;
+  --surface-2: #eeeef2;
+  --surface-3: #e2e2e8;
+  --line: rgba(0, 0, 0, .12);
+  --line-strong: rgba(0, 0, 0, .2);
+  --field-border: #767680;
+  --text: #131316;
+  --text-2: #3b3b43;
+  --muted: #66666f;
+  --bar: rgba(255, 255, 255, .96);
+  --red-text: #c4141b;
+  --red-text-strong: #c4141b;
+  --accent-soft: rgba(237, 28, 36, .1);
+  --warn-text: #7a5200;
+  --warn-bg: rgba(245, 185, 66, .28);
+  --toast-accent: #ff5159;      /* toast is dark in light theme: 5.60:1 */
+  --ok: #1a7f37;
+  --c2: #c8470f; --c3: #a86f00; --c4: #767680; --c5: #5a5a62;
+  --shadow-1: 0 1px 2px rgba(20, 20, 30, .1);
+  --shadow-2: 0 10px 28px rgba(20, 20, 30, .14);
+  --shadow-3: 0 22px 56px rgba(20, 20, 30, .2);
+  --scrim: rgba(10, 10, 14, .5);
+  --inverse-bg: #17171a;
+  --inverse-fg: #fff;
+  --skel-a: #ececf0; --skel-b: #dcdce2;
+}

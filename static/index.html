@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-density="comfortable">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recom for Trakt</title>
+<meta name="theme-color" content="#0e0e10">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<script>
+  /* Apply theme and density before first paint so there is no flash. */
+  try {
+    var d = document.documentElement;
+    d.dataset.theme = JSON.parse(localStorage.getItem("theme") || "null") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+    d.dataset.density = JSON.parse(localStorage.getItem("density") || '"comfortable"');
+    document.querySelector("meta[name=theme-color]").content = d.dataset.theme === "light" ? "#f4f4f6" : "#0e0e10";
+  } catch (e) {}
+  /* Start the first two requests now instead of after Alpine boots; app.js reuses them. */
+  try {
+    var kind = JSON.parse(localStorage.getItem("kind") || '"shows"'); if (kind !== "shows" && kind !== "movies") kind = "shows";
+    var mi = JSON.parse(localStorage.getItem("memoryIdx") || "2");
+    var days = [30, 90, 365, 1095, 36500][mi] || 365;
+    window.__status = fetch("/api/status").catch(function () { return null; });
+    window.__recsKey = "kind=" + encodeURIComponent(kind) + "&halflife=" + days + "&vibe=&chips=";
+    window.__recs = fetch("/api/recs?" + window.__recsKey).catch(function () { return null; });
+  } catch (e) {}
+</script>
+<link rel="preload" href="/static/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/fonts.css">
+<link rel="stylesheet" href="/static/tokens.css">
+<link rel="stylesheet" href="/static/style.css">
+<script defer src="/static/directives.js"></script>
+<script defer src="/static/charts.js"></script>
+<script defer src="/static/app.js"></script>
+<script defer src="/static/alpine.min.js" integrity="sha384-l8f0VcPi/M1iHPv8egOnY/15TDwqgbOR1anMIJWvU6nLRgZVLTLSaNqi/TOoT5Fh"></script>
+</head>
+<body x-data="app()" x-cloak>
+<a class="skip" href="#main">Skip to content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M7 10v11H3V10h4zm0 0 4-8a2 2 0 0 1 2 2v4h6a2 2 0 0 1 2 2.3l-1.4 7A2 2 0 0 1 17.6 21H7"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3.1 3.9M6.1 6.1A17 17 0 0 0 2.5 12S6 19 12 19a9.7 9.7 0 0 0 4.1-.9"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-density" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-comfy" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-collapse" viewBox="0 0 24 24"><path d="m7 15 5-5 5 5M7 9l5-5 5 5"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="m7 9 5 5 5-5M7 15l5 5 5-5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></symbol>
+</svg>
+
+<header class="bar">
+  <div class="bar-inner">
+    <a class="brand" href="/" @click.prevent="home()" aria-label="Recom, back to home"><span class="logo" aria-hidden="true"></span><span class="brand-name">Recom</span></a>
+
+    <div class="seg" role="group" aria-label="What to recommend">
+      <button :aria-pressed="kind==='shows'" :class="{on: kind==='shows'}" @click="setKind('shows')">Shows</button>
+      <button :aria-pressed="kind==='movies'" :class="{on: kind==='movies'}" @click="setKind('movies')">Movies</button>
+    </div>
+
+    <nav class="views" aria-label="Page" x-show="auth">
+      <button :class="{on: view==='foryou'}" :aria-current="view==='foryou' ? 'page' : null" @click="setView('foryou')">For you</button>
+      <button :class="{on: view==='insights'}" :aria-current="view==='insights' ? 'page' : null" @click="setView('insights')">Insights</button>
+    </nav>
+
+    <div class="tsearch" x-show="auth" @click.outside="sOpen = false" @focusout="$nextTick(() => { if (!$el.contains(document.activeElement)) sOpen = false })">
+      <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+      <input x-ref="search" type="search" x-model="sq" role="combobox" autocomplete="off" spellcheck="false"
+             aria-label="Search shows and movies" :aria-keyshortcuts="searchKeyAria" aria-autocomplete="list" aria-controls="sresults"
+             :aria-expanded="sOpen && sq.trim().length > 1" :aria-activedescendant="sOpen && sIdx >= 0 ? 'sr-' + sIdx : null"
+             placeholder="Search shows and movies"
+             @input.debounce.250ms="search()" @focus="sOpen = sq.trim().length > 1"
+             @keydown.down.prevent="sMove(1)" @keydown.up.prevent="sMove(-1)"
+             @keydown.enter.prevent="sGo()" @keydown.escape="if (sOpen) { sOpen = false; $event.preventDefault() } else { sq = '' }">
+      <kbd class="kbd" aria-hidden="true" x-text="searchKey"></kbd>
+      <div class="sr-only" role="status" aria-live="polite" aria-atomic="true" x-text="sOpen && sq.trim().length > 1 ? (sLoading ? 'Searching' : sError ? 'Search failed' : sRes.length ? sRes.length + ' results' : sResQ === sq.trim() ? 'No titles match ' + sq : '') : ''"></div>
+      <ul id="sresults" class="sdrop" role="listbox" aria-label="Search results" x-show="sOpen && sq.trim().length > 1">
+        <li class="sstate" role="presentation" aria-hidden="true" x-show="sLoading && !sRes.length">Searching Trakt…</li>
+        <template x-for="(r, i) in sRes" :key="r.type + r.id">
+          <li role="option" :id="'sr-' + i" :aria-selected="i === sIdx" :class="{active: i === sIdx}" @mouseenter="sIdx = i">
+            <div class="sitem" @click="openResult(r)">
+              <span class="sthumb"><img x-show="r.poster" :src="r.poster" alt="" width="40" height="60" loading="lazy" decoding="async"></span>
+              <span class="sbody">
+                <b class="stitle" x-text="r.title"></b>
+                <span class="smeta"><span class="badge" x-text="r.type === 'show' ? 'Show' : 'Movie'"></span><span x-text="r.year || ''"></span><span x-show="r.rating"><span aria-hidden="true">★</span><span class="sr-only">Rating </span> <span x-text="r.rating"></span></span></span>
+              </span>
+              <span class="sright">
+                <span class="badge seen" x-show="r.seen === true">Watched</span>
+                <span class="fit" x-show="r.seen !== true && r.fit != null"><b x-text="r.fit"></b>% fit</span>
+              </span>
+            </div>
+          </li>
+        </template>
+        <li class="sstate" role="presentation" aria-hidden="true" x-show="!sLoading && sError">Search failed. Try again in a moment.</li>
+        <li class="sstate" role="presentation" aria-hidden="true" x-show="!sLoading && !sError && !sRes.length && sResQ === sq.trim()">No titles match <b x-text="sq"></b>. Try a different spelling.</li>
+      </ul>
+    </div>
+
+    <div class="bar-actions" x-show="auth">
+      <a class="btn ghost" :href="profileUrl || 'https://trakt.tv'" target="_blank" rel="noopener" title="Open your profile on Trakt" aria-label="Your Trakt profile"><span class="hide-sm">Your Trakt profile</span><svg class="ic show-sm" aria-hidden="true"><use href="#i-user"/></svg></a>
+      <button class="btn ghost" @click="dlgErr = ''; dlgMsg = ''; openDlg($refs.hiddenDlg)" :disabled="!hidden.length" :aria-label="`Hidden titles, ${hidden.length}`"><svg class="ic" aria-hidden="true"><use href="#i-eye-off"/></svg><span class="count" x-text="hidden.length"></span></button>
+      <button class="btn ghost icon" @click="toggleTheme()" :aria-label="theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'" :title="theme === 'dark' ? 'Light theme' : 'Dark theme'">
+        <svg class="ic" x-show="theme === 'dark'" aria-hidden="true"><use href="#i-sun"/></svg>
+        <svg class="ic" x-show="theme === 'light'" aria-hidden="true"><use href="#i-moon"/></svg>
+      </button>
+      <button class="btn ghost icon" @click="reload()" aria-label="Reload from Trakt" title="Reload from Trakt"><svg class="ic" :class="{spin: loading || loadingInsights}" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+
+  <div class="alert" role="alert" x-show="degraded">
+    <svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>
+    <span><b class="alert-title">Part of the page did not load.</b> Reload to fix it.</span>
+    <button class="btn sm" @click="location.reload()">Reload</button>
+  </div>
+
+  <!-- Not connected -->
+  <section class="connect" x-show="auth === false">
+    <span class="logo big" aria-hidden="true"></span>
+    <h1>Find what to watch next</h1>
+    <p>Connect your Trakt account. Recom reads your ratings and watch history, then ranks shows and movies you haven't seen.</p>
+    <a class="btn primary lg" href="/login">Connect Trakt</a>
+  </section>
+
+  <div class="alert" role="alert" x-show="auth === null && error">
+    <svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>
+    <span><b class="alert-title">Server unreachable.</b> <span x-text="error"></span></span>
+    <button class="btn sm" @click="boot(true)">Try again</button>
+  </div>
+
+  <div x-show="auth">
+    <div class="alert" role="alert" x-show="error">
+      <svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>
+      <span><b class="alert-title">Something didn't load.</b> <span x-text="error"></span></span>
+      <button class="btn sm" @click="reload()">Try again</button>
+    </div>
+
+    <!-- ================= FOR YOU ================= -->
+    <div class="view" x-show="view === 'foryou'">
+
+      <!-- hero -->
+      <section class="hero-wrap" :class="{'hero-closed': isCollapsed('hero')}" x-show="hero" aria-label="Top pick">
+        <div class="collapsible" id="hero-panel" :class="{closed: isCollapsed('hero')}" :inert="isCollapsed('hero')">
+          <div class="collapsible-in">
+            <div class="hero">
+              <div class="hero-bg" :style="hero && hero.fanart ? `background-image:url('${hero.fanart}')` : ''"></div>
+              <div class="hero-scrim"></div>
+              <template x-if="hero">
+                <div class="hero-inner">
+                  <div class="hero-copy">
+                    <div class="hero-logo-box" x-show="hero.logo"><img class="hero-logo" :src="hero.logo" alt="" aria-hidden="true" fetchpriority="high" loading="eager"></div>
+                    <h1 class="hero-title" :class="{'sr-only': hero.logo}" x-text="hero.title"></h1>
+                    <p class="hero-meta">
+                      <span class="pill match">Match (crowd + taste): <b x-text="hero.score"></b>%</span>
+                      <span x-text="hero.year"></span>
+                      <span class="rate"><svg class="ic sm" aria-hidden="true"><use href="#i-star"/></svg><span class="sr-only">Rating </span><b x-text="hero.rating"></b></span>
+                      <span x-show="hero.runtime" x-text="hero.runtime + ' min'"></span>
+                    </p>
+                    <p class="hero-tags"><template x-for="t in hero.tags.slice(0, 4)" :key="t"><span class="pill" x-text="t"></span></template></p>
+                    <ul class="hero-why"><template x-for="w in hero.why.slice(0, 3)" :key="w"><li x-text="w"></li></template></ul>
+                    <div class="breakdown" x-show="breakdown(hero).length > 0">
+                      <h3 class="breakdown-title">What this match is made of</h3>
+                      <div class="breakdown-bar" aria-hidden="true"><template x-for="p in breakdown(hero)" :key="p.key"><i :class="'seg-' + p.key" :style="`width:${p.pct}%`" :title="`${p.label} ${p.pct}%`"></i></template></div>
+                      <ul class="breakdown-list"><template x-for="p in breakdown(hero)" :key="p.key"><li class="breakdown-row"><i class="swatch" :class="'seg-' + p.key" aria-hidden="true"></i><span x-text="p.label"></span><b x-text="p.pct + '%'"></b></li></template></ul>
+                    </div>
+                    <p class="hero-overview" x-text="hero.overview"></p>
+                    <div class="hero-actions">
+                      <a class="btn primary lg" :href="hero.url" target="_blank" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Open on Trakt</a>
+                      <button class="btn glass" :class="{on: hero.feedback==='like'}" :aria-pressed="hero.feedback==='like'" @click="react(hero,'like')"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg>Like</button>
+                      <button class="btn glass" @click="react(hero,'dislike')"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>Not for me</button>
+                      <button class="btn glass" @click="react(hero,'seen')"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Already seen</button>
+                    </div>
+                  </div>
+                  <a class="hero-poster" :href="hero.url" target="_blank" rel="noopener" :aria-label="`Open ${hero.title} on Trakt`">
+                    <img x-show="hero.poster" :src="hero.poster" alt="" width="220" height="330" decoding="async" fetchpriority="high" loading="eager" @error="hero.poster = null">
+                  </a>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+        <button class="hero-toggle btn glass sm" @click="toggleCollapse('hero')" :aria-expanded="!isCollapsed('hero')" aria-controls="hero-panel">
+          <svg class="ic chev" :class="{flip: isCollapsed('hero')}" aria-hidden="true"><use href="#i-chevron"/></svg><span>Top pick</span>
+        </button>
+      </section>
+
+      <!-- layout controls -->
+      <div class="tools view-tools">
+        <button class="btn ghost sm" @click="toggleDensity()" :aria-pressed="density === 'compact'" :title="density === 'compact' ? 'Switch to comfortable layout' : 'Switch to compact layout'">
+          <svg class="ic" aria-hidden="true"><use :href="density === 'compact' ? '#i-comfy' : '#i-density'"/></svg><span>Compact</span>
+        </button>
+        <button class="btn ghost sm" @click="collapseAll(foryouIds())">
+          <svg class="ic" aria-hidden="true"><use :href="allCollapsed(foryouIds()) ? '#i-expand' : '#i-collapse'"/></svg><span x-text="allCollapsed(foryouIds()) ? 'Expand all' : 'Collapse all'"></span>
+        </button>
+      </div>
+
+      <details class="score-legend">
+        <summary>How match works</summary>
+        <p>The match percentage is mostly the community rating. Your own taste, Trakt's signals, any vibe you set and your likes and hides adjust it. On movies your taste adds little beyond the crowd, so many matches simply follow what Trakt users rate highly. It is not a prediction that you will enjoy a title.</p>
+      </details>
+
+      <!-- tune bar -->
+      <section class="toolbar" aria-label="Tune recommendations">
+        <label class="vibe">
+          <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+          <input type="search" x-model="vibe" @input.debounce.400ms="load()" placeholder="Set a vibe: slow-burn, witty, heist, cozy…" aria-label="Vibe">
+        </label>
+        <div class="memory">
+          <label for="memory">Taste memory</label>
+          <input id="memory" type="range" min="0" max="4" step="1" x-model.number="memoryIdx" @change="memoryChanged()" :aria-valuetext="memoryLabels[memoryIdx]">
+          <output x-text="memoryLabels[memoryIdx]"></output>
+        </div>
+        <div class="chips scroller" role="group" aria-label="Vibe tags">
+          <template x-for="c in chipsAvail" :key="c">
+            <button class="chip" :class="{on: chips.includes(c)}" :aria-pressed="chips.includes(c)" @click="toggleChip(c)" x-text="c"></button>
+          </template>
+        </div>
+        <p class="hint" x-text="memoryHint"></p>
+      </section>
+
+      <!-- taste summary -->
+      <section class="taste" x-show="profile" aria-label="Your taste">
+        <div class="taste-row" x-show="profile && profile.loved.length">
+          <span class="taste-label">You lean toward</span>
+          <template x-for="t in (profile ? profile.loved : [])" :key="t.tag">
+            <span class="tag love"><i :style="`width:${Math.round(t.affinity*100)}%`"></i><b x-text="t.tag"></b></span>
+          </template>
+        </div>
+        <div class="taste-row" x-show="profile && profile.disliked.length">
+          <span class="taste-label">You tend to skip</span>
+          <template x-for="t in (profile ? profile.disliked : [])" :key="t.tag"><span class="tag skip"><b x-text="t.tag"></b></span></template>
+        </div>
+        <p class="muted small">Built from <span x-text="profile && profile.watched"></span> watched and <span x-text="profile && profile.rated"></span> rated titles. Titles you've seen never appear.</p>
+      </section>
+
+      <!-- skeleton -->
+      <section x-show="loading && !rows.length" aria-busy="true" aria-label="Loading">
+        <template x-for="n in 3" :key="n">
+          <div class="row"><div class="row-head"><div class="skel-line"></div></div>
+            <div class="track"><template x-for="m in 8" :key="m"><div class="tile skel"><div class="poster-wrap"></div></div></template></div></div>
+        </template>
+        <p class="muted small">Syncing your Trakt history. The first sync can take up to about 20 seconds; after that it stays fast.</p>
+      </section>
+
+      <!-- strategy rows -->
+      <section :class="{stale: slow}" x-show="rows.length">
+        <template x-for="row in rows" :key="row.id">
+          <div class="row" x-reveal x-data="{ live: degraded }" x-inview="live">
+            <div class="row-head">
+              <h2>
+                <button class="collapse" @click="toggleCollapse(row.id)" :aria-expanded="!isCollapsed(row.id)" :aria-controls="'r-' + row.id">
+                  <svg class="ic chev" :class="{flip: isCollapsed(row.id)}" aria-hidden="true"><use href="#i-chevron"/></svg>
+                  <span x-text="row.title"></span>
+                </button>
+              </h2>
+              <p class="sub" x-text="row.subtitle"></p>
+              <span class="row-count" x-text="visibleItems(row).length + ' titles'"></span>
+              <div class="row-nav" x-show="!isCollapsed(row.id)">
+                <button class="btn ghost icon sm" @click="nudge($event, -1)" aria-label="Scroll left"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg></button>
+                <button class="btn ghost icon sm" @click="nudge($event, 1)" aria-label="Scroll right"><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></button>
+              </div>
+            </div>
+            <div class="collapsible" :class="{closed: isCollapsed(row.id)}" :id="'r-' + row.id" :inert="isCollapsed(row.id)">
+              <div class="collapsible-in">
+                <div class="track track-ph" x-show="!live" aria-hidden="true"></div>
+                <div class="track" role="region" tabindex="0" :aria-label="row.title" x-show="live">
+                  <template x-for="(it, i) in (live ? visibleItems(row) : [])" :key="it.id">
+                    <article class="tile" :aria-labelledby="'t-' + row.id + '-' + it.id" :class="{liked: it.feedback==='like'}" :style="`--i:${Math.min(i, 10)}`" x-init="$el.classList.add('enter')" @animationend.self="$el.classList.remove('enter')">
+                      <div class="poster-wrap">
+                        <a class="poster" :href="it.url" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true" :title="it.overview">
+                          <img x-show="it.poster" :src="it.poster" :alt="`${it.title} poster`" width="160" height="240" loading="lazy" decoding="async" :fetchpriority="i < 6 ? null : 'low'" x-init="$el.complete && $el.classList.add('loaded')" @load="$el.classList.add('loaded')" @error="it.poster = null">
+                          <span class="noposter" x-show="!it.poster" x-text="it.title.slice(0,1)"></span>
+                        </a>
+                        <span class="ring" :style="`--p:${it.score}`" role="img" :aria-label="ringLabel(it)" :title="ringLabel(it)"><span x-text="it.score"></span></span>
+                        <span class="liked-badge" x-show="it.feedback==='like'"><svg class="ic sm" aria-hidden="true"><use href="#i-up"/></svg><span class="sr-only">Liked</span></span>
+                        <div class="overlay">
+                          <p class="ov-why" x-text="it.why[0] || ''"></p>
+                          <div class="ov-actions">
+                            <button :class="{on: it.feedback==='like'}" :aria-pressed="it.feedback==='like'" @click="react(it,'like')" :aria-label="`Like ${it.title}`" title="Like, show me more like this"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg></button>
+                            <button @click="react(it,'dislike')" :aria-label="`Hide ${it.title}, not for me`" title="Not for me, hide it"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+                            <button @click="react(it,'seen')" :aria-label="`Mark ${it.title} as already seen`" title="Already seen, hide it"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></button>
+                          </div>
+                        </div>
+                      </div>
+                      <h3 class="t-title" :id="'t-' + row.id + '-' + it.id"><a :href="it.url" target="_blank" rel="noopener" x-text="it.title"></a></h3>
+                      <p class="t-meta"><span x-text="it.year"></span><span class="rate"><svg class="ic xs" aria-hidden="true"><use href="#i-star"/></svg><span class="sr-only">Rating </span><span x-text="it.rating"></span></span></p>
+                      <p class="t-why" x-text="it.why[0] || ''"></p>
+                    </article>
+                  </template>
+                </div>
+              </div>
+            </div>
+          </div>
+        </template>
+      </section>
+
+      <section class="empty" x-show="!loading && !rows.length && !error && profile">
+        <svg class="ic empty-ic" aria-hidden="true"><use href="#i-search"/></svg>
+        <h2>Nothing matches yet</h2>
+        <p>Clear a vibe tag or shorten the text to see more titles.</p>
+        <button class="btn primary" @click="vibe = ''; chips = []; load()">Clear filters</button>
+      </section>
+    </div>
+
+    <!-- ================= INSIGHTS ================= -->
+    <div class="view insights" x-show="view === 'insights'">
+      <div class="page-head">
+        <div><h1>Insights</h1><p class="muted">What the model learned about you, how it performs, and how fresh its data is.</p></div>
+        <button class="btn ghost sm" @click="collapseAll(insightIds)">
+          <svg class="ic" aria-hidden="true"><use :href="allCollapsed(insightIds) ? '#i-expand' : '#i-collapse'"/></svg><span x-text="allCollapsed(insightIds) ? 'Expand all' : 'Collapse all'"></span>
+        </button>
+      </div>
+      <div class="bento skeleton-bento" x-show="loadingInsights && !insights" aria-busy="true">
+        <div class="card skel span-7"></div><div class="card skel span-5"></div><div class="card skel span-6"></div><div class="card skel span-6"></div>
+      </div>
+
+      <section class="empty" x-show="!loadingInsights && !insights">
+        <svg class="ic empty-ic" aria-hidden="true"><use href="#i-alert"/></svg>
+        <h2>Insights didn't load</h2>
+        <p>Your numbers will show up as soon as Recom can reach Trakt.</p>
+        <button class="btn primary" @click="loadInsights()">Try again</button>
+      </section>
+      <template x-if="insights">
+        <div class="bento">
+
+          <!-- taste radar -->
+          <article class="card span-7" x-reveal>
+            <header class="card-head"><h2><button class="collapse" @click="toggleCollapse('i-taste')" :aria-expanded="!isCollapsed('i-taste')"><svg class="ic chev" :class="{flip: isCollapsed('i-taste')}" aria-hidden="true"><use href="#i-chevron"/></svg>Your taste</button></h2></header>
+            <div class="collapsible" :class="{closed: isCollapsed('i-taste')}" :inert="isCollapsed('i-taste')"><div class="collapsible-in">
+              <p class="lede" x-text="tasteSentence()"></p>
+              <div class="taste-grid">
+                <div class="radar" x-html="Charts.radar(insights.profile.genres)"></div>
+                <div>
+                  <h3 class="sub-h">Niches you rate highest</h3>
+                  <p class="cloud"><template x-for="g in insights.profile.subgenres" :key="g.tag"><span class="cloud-tag" :style="`--w:${cloudWeight(g)}`" :title="`Affinity ${g.affinity.toFixed(2)}`" x-text="g.tag"></span></template></p>
+                  <h3 class="sub-h">Actors who keep showing up</h3>
+                  <p class="muted small" x-show="!insights.profile.actors.length">Rate more titles 8 or higher and recurring cast will appear here.</p>
+                  <ul class="plain"><template x-for="a in insights.profile.actors" :key="a.name"><li><a class="link" :href="a.slug ? 'https://trakt.tv/people/' + a.slug : null" target="_blank" rel="noopener" title="Open on Trakt"><b x-text="a.name"></b></a> <span class="muted">in <span x-text="a.n"></span> titles you rated 8+</span></li></template></ul>
+                </div>
+              </div>
+            </div></div>
+          </article>
+
+          <!-- at a glance -->
+          <article class="card span-5" x-reveal>
+            <header class="card-head"><h2><button class="collapse" @click="toggleCollapse('i-glance')" :aria-expanded="!isCollapsed('i-glance')"><svg class="ic chev" :class="{flip: isCollapsed('i-glance')}" aria-hidden="true"><use href="#i-chevron"/></svg>At a glance</button></h2></header>
+            <div class="collapsible" :class="{closed: isCollapsed('i-glance')}" :inert="isCollapsed('i-glance')"><div class="collapsible-in">
+              <div class="kpis">
+                <div class="kpi"><b x-countup="insights.profile.watched"></b><span>titles watched</span></div>
+                <div class="kpi"><b x-countup="insights.profile.rated"></b><span>titles rated</span></div>
+                <div class="kpi"><b x-countup="insights.profile.avg_rating"></b><span>average rating</span></div>
+                <div class="kpi"><b x-countup="insights.profile.avg_runtime"></b><span>minutes per title</span></div>
+              </div>
+              <div class="crowd" x-show="insights.profile.crowd_gap != null">
+                <h3 class="sub-h">You vs the crowd</h3>
+                <div class="meter" aria-hidden="true">
+                  <span class="meter-mid"></span>
+                  <i class="meter-dot" :style="`left:${crowdPos()}%`"></i>
+                </div>
+                <div class="meter-scale"><span>Harsher</span><span>Same as crowd</span><span>Kinder</span></div>
+                <p class="small" x-text="crowdText()"></p>
+              </div>
+            </div></div>
+          </article>
+
+          <!-- rating distribution -->
+          <article class="card span-6" x-reveal>
+            <header class="card-head"><h2><button class="collapse" @click="toggleCollapse('i-rating')" :aria-expanded="!isCollapsed('i-rating')"><svg class="ic chev" :class="{flip: isCollapsed('i-rating')}" aria-hidden="true"><use href="#i-chevron"/></svg>How you rate</button></h2></header>
+            <div class="collapsible" :class="{closed: isCollapsed('i-rating')}" :inert="isCollapsed('i-rating')"><div class="collapsible-in">
+              <div class="hist" role="img" :aria-label="histLabel()">
+                <i class="hist-avg" x-show="insights.profile.avg_rating" :style="`left:${((insights.profile.avg_rating - 0.5) / 10) * 100}%`"><em x-text="'avg ' + insights.profile.avg_rating"></em></i>
+                <template x-for="(n, i) in insights.profile.rating_hist" :key="i">
+                  <div class="hist-col" :style="`--i:${i}`"><span class="hist-n" x-text="n || ''"></span><i :class="{peak: n && n === Math.max(...insights.profile.rating_hist)}" :style="`height:${barPct(n, insights.profile.rating_hist)}%`" :title="`${n} titles rated ${i+1}`"></i><span class="hist-x" x-text="i+1"></span></div>
+                </template>
+              </div>
+            </div></div>
+          </article>
+
+          <!-- decades -->
+          <article class="card span-3" x-reveal>
+            <header class="card-head"><h2><button class="collapse" @click="toggleCollapse('i-decades')" :aria-expanded="!isCollapsed('i-decades')"><svg class="ic chev" :class="{flip: isCollapsed('i-decades')}" aria-hidden="true"><use href="#i-chevron"/></svg>Decades</button></h2></header>
+            <div class="collapsible" :class="{closed: isCollapsed('i-decades')}" :inert="isCollapsed('i-decades')"><div class="collapsible-in">
+              <ul class="hbars">
+                <template x-for="(d, i) in insights.profile.decades" :key="d.decade">
+                  <li :style="`--i:${i}`"><span x-text="d.decade + 's'"></span><span class="hb"><i :style="`width:${d.count / Math.max(...insights.profile.decades.map(x => x.count)) * 100}%`"></i></span><b x-text="d.count"></b></li>
+                </template>
+              </ul>
+            </div></div>
+          </article>
+
+          <!-- languages -->
+          <article class="card span-3" x-reveal>
+            <header class="card-head"><h2><button class="collapse" @click="toggleCollapse('i-lang')" :aria-expanded="!isCollapsed('i-lang')"><svg class="ic chev" :class="{flip: isCollapsed('i-lang')}" aria-hidden="true"><use href="#i-chevron"/></svg>Languages</button></h2></header>
+            <div class="collapsible" :class="{closed: isCollapsed('i-lang')}" :inert="isCollapsed('i-lang')"><div class="collapsible-in">
+              <div class="donut" x-html="Charts.donut(langParts())"></div>
+              <ul class="legend-list">
+                <template x-for="(l, i) in langParts()" :key="l.label"><li><i :style="`background:${Charts.PALETTE[i % Charts.PALETTE.length]}`"></i><span x-text="l.label"></span><b x-text="l.count"></b></li></template>
+              </ul>
+            </div></div>
+          </article>
+
+          <!-- activity -->
+          <article class="card span-8" x-reveal>
+            <header class="card-head"><h2><button class="collapse" @click="toggleCollapse('i-activity')" :aria-expanded="!isCollapsed('i-activity')"><svg class="ic chev" :class="{flip: isCollapsed('i-activity')}" aria-hidden="true"><use href="#i-chevron"/></svg>Activity, last 18 months</button></h2>
+              <p class="legend"><i class="key w"></i>Watched<i class="key r"></i>Rated</p></header>
+            <div class="collapsible" :class="{closed: isCollapsed('i-activity')}" :inert="isCollapsed('i-activity')"><div class="collapsible-in">
+              <div class="activity" x-html="Charts.activity(insights.profile.activity)"></div>
+            </div></div>
+          </article>
+
+          <!-- recommendation health -->
+          <article class="card span-4" x-reveal>
+            <header class="card-head"><h2><button class="collapse" @click="toggleCollapse('i-health')" :aria-expanded="!isCollapsed('i-health')"><svg class="ic chev" :class="{flip: isCollapsed('i-health')}" aria-hidden="true"><use href="#i-chevron"/></svg>Recommendation health</button></h2></header>
+            <div class="collapsible" :class="{closed: isCollapsed('i-health')}" :inert="isCollapsed('i-health')"><div class="collapsible-in">
+              <div class="gauges">
+                <figure><div class="gauge" x-html="Charts.ring(insights.recs.diversity, 'Diversity')"></div><figcaption>Diversity<small>top picks differ</small></figcaption></figure>
+                <figure><div class="gauge" x-html="Charts.ring(insights.recs.coverage, 'Coverage')"></div><figcaption>Coverage<small>top genres shown</small></figcaption></figure>
+                <figure><div class="gauge" x-html="Charts.ring(insights.recs.novelty, 'Novelty')"></div><figcaption>Novelty<small>lesser known</small></figcaption></figure>
+              </div>
+              <p class="small muted"><b x-text="insights.recs.pool_size"></b> candidates scored, <b x-text="insights.recs.titles_shown"></b> shown in <b x-text="insights.recs.rows"></b> rows. Feedback so far: <b x-text="insights.recs.feedback.like"></b> liked, <b x-text="insights.recs.feedback.dislike"></b> not for me, <b x-text="insights.recs.feedback.seen"></b> already seen.</p>
+            </div></div>
+          </article>
+
+          <!-- model quality -->
+          <article class="card span-7" x-reveal>
+            <header class="card-head"><h2><button class="collapse" @click="toggleCollapse('i-quality')" :aria-expanded="!isCollapsed('i-quality')"><svg class="ic chev" :class="{flip: isCollapsed('i-quality')}" aria-hidden="true"><use href="#i-chevron"/></svg>How well the model knows you</button></h2>
+              <span class="badge warn" x-show="insights.quality.curves.length && insights.quality.low_confidence">Small sample</span></header>
+            <div class="collapsible" :class="{closed: isCollapsed('i-quality')}" :inert="isCollapsed('i-quality')"><div class="collapsible-in">
+              <p class="small muted">We hide your newest 20% of ratings (<span x-text="insights.quality.holdout"></span> titles), learn from the rest, then check whether titles you later rated 8+ rank above ones you rated 6 or lower. 0.5 is a coin flip, 1.0 is perfect.</p>
+              <template x-if="insights.quality.curves.length">
+                <div>
+                  <ul class="qbars">
+                    <template x-for="(b, i) in qualityBars()" :key="b.label">
+                      <li :style="`--i:${i}`"><span class="ql" x-text="b.label"></span><span class="qt"><i :class="b.kind" :style="`width:${b.pct}%`"></i></span><b x-text="fmt(b.value)"></b></li>
+                    </template>
+                  </ul>
+                  <p class="small" x-text="qualityVerdict()"></p>
+                  <details class="more"><summary>Per taste-memory detail</summary>
+                    <div class="table-wrap"><table>
+                      <thead><tr><th>Taste memory</th><th>Your taste, AUC</th><th>Beats the crowd?</th><th>Blend, AUC</th></tr></thead>
+                      <tbody><template x-for="c in insights.quality.curves" :key="c.label">
+                        <tr :class="{best: c.label === insights.quality.best}"><td x-text="c.label"></td><td x-text="fmt(c[insights.quality.profile_target].auc)"></td><td x-text="fmt(c[insights.quality.profile_target].resid_corr)"></td><td x-text="fmt(c[insights.quality.profile_target].blend_auc)"></td></tr>
+                      </template></tbody>
+                    </table></div>
+                    <p class="small muted">"Beats the crowd?" is the correlation between the profile's score and how far your rating lands above or below the community rating. Near 0 means your tags tell us little beyond what everyone already thinks.</p>
+                  </details>
+                </div>
+              </template>
+              <p class="muted" x-show="!insights.quality.curves.length">Rate at least 100 titles to evaluate the model.</p>
+            </div></div>
+          </article>
+
+          <!-- freshness -->
+          <article class="card span-5" x-reveal>
+            <header class="card-head"><h2><button class="collapse" @click="toggleCollapse('i-fresh')" :aria-expanded="!isCollapsed('i-fresh')"><svg class="ic chev" :class="{flip: isCollapsed('i-fresh')}" aria-hidden="true"><use href="#i-chevron"/></svg>Data freshness</button></h2>
+              <span class="live"><i></i>Live</span></header>
+            <div class="collapsible" :class="{closed: isCollapsed('i-fresh')}" :inert="isCollapsed('i-fresh')"><div class="collapsible-in">
+              <ul class="fresh">
+                <template x-for="t in insights.freshness.tiers" :key="t.name">
+                  <li>
+                    <div class="gauge sm" x-html="Charts.ring(freshPct(t), t.name + ' refresh interval used')"></div>
+                    <div><b x-text="t.name"></b><p class="small muted" x-text="`Fetched ${ago(t.fetched_at)}. ${t.driver}.`"></p><p class="small muted" x-text="`Safety refresh every ${dur(t.ttl)}, next in ${nextRefresh(t)}.`"></p></div>
+                  </li>
+                </template>
+              </ul>
+              <p class="small muted">Recom checks Trakt's activity marker every <span x-text="insights.freshness.poll_seconds"></span> seconds (last check <span x-text="ago(insights.freshness.last_check)"></span>) and again when you return to this tab, so something you just watched drops out of the rows right away.</p>
+            </div></div>
+          </article>
+        </div>
+      </template>
+    </div>
+  </div>
+</main>
+
+<dialog x-ref="hiddenDlg" class="dlg" aria-label="Hidden titles">
+  <h2>Hidden titles</h2>
+  <p class="muted small">These stay out of your recommendations. Restore any to bring it back.</p>
+  <p class="dlg-err" role="alert" x-show="dlgErr" x-text="dlgErr"></p>
+  <p class="sr-only" role="status" aria-live="polite" x-text="dlgMsg"></p>
+  <ul>
+    <template x-for="h in hidden" :key="h.id">
+      <li><span x-text="h.title"></span><em x-text="h.action === 'seen' ? 'Already seen' : 'Not for me'"></em>
+        <button class="btn ghost sm" :aria-label="`Restore ${h.title}`" @click="restore(h)">Restore</button></li>
+    </template>
+  </ul>
+  <form method="dialog"><button class="btn" @click.prevent="closeDlg($refs.hiddenDlg)">Close</button></form>
+</dialog>
+
+<footer class="site-foot"><button class="btn ghost sm" @click="openDlg($refs.aboutDlg)">About</button></footer>
+<dialog x-ref="aboutDlg" class="dlg about-dlg" aria-labelledby="about-title">
+  <h2 id="about-title">About Recom</h2>
+  <p>Recom uses Trakt but is not endorsed or certified by Trakt.</p>
+  <p>Posters and artwork come from Trakt and its sources.</p>
+  <p><a class="link" href="/static/notices.txt" target="_blank" rel="noopener">Third-party notices</a> · <a class="link" href="https://trakt.tv" target="_blank" rel="noopener">trakt.tv</a></p>
+  <form method="dialog"><button class="btn" @click.prevent="closeDlg($refs.aboutDlg)">Close</button></form>
+</dialog>
+
+<!-- Permanent live region: a region that appears together with its text is often not announced -->
+<div class="sr-only" role="status" aria-live="polite" aria-atomic="true" x-text="toast && (toast.msg + (toast.undo ? '. Press Alt+Z to undo.' : ''))"></div>
+<div class="toast" x-show="toast" @mouseenter="toastPause()" @mouseleave="toastResume()" @focusin="toastPause()" @focusout="toastResume()">
+  <span x-text="toast && toast.msg"></span>
+  <!-- Boolean(): Alpine calls any function an expression returns, which would run undo immediately -->
+  <button x-show="Boolean(toast && toast.undo)" @click="toast.undo()">Undo</button>
+</div>
+
+</body>
+</html>
