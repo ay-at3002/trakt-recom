@@ -1,0 +1,5 @@
+.env
+tokens.json
+feedback.json
+cache/
+__pycache__/

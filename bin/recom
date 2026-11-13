@@ -1,0 +1,45 @@
+#!/bin/sh
+# Run Recom: bin/recom start | stop | status | logs | backup
+set -eu
+cd "$(dirname "$0")/.."
+ROOT="$(pwd -P)"
+mkdir -p .run
+PID=.run/recom.pid; LOG=.run/recom.log
+PORT=5173
+alive() { [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null; }
+
+case "${1:-start}" in
+  start)
+    alive && { echo "already running (pid $(cat "$PID"))"; exit 0; }
+    [ -f .env ] || { echo "missing .env (see docs/product/OPERATIONS.md section 2)"; exit 1; }
+    lsof -nP -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1 && { echo "port $PORT in use (lsof -nP -iTCP:$PORT -sTCP:LISTEN)"; exit 1; }
+    nohup python3 -B server.py >>"$LOG" 2>&1 &
+    echo $! >"$PID"
+    sleep 1
+    if alive; then echo "Recom $(cat VERSION) at http://localhost:$PORT (log: $LOG)"; else echo "failed to start, see $LOG"; rm -f "$PID"; exit 1; fi ;;
+  stop)
+    if alive; then kill "$(cat "$PID")"; echo stopped; else echo "not running"; fi
+    rm -f "$PID" ;;
+  status)
+    if alive; then echo "running pid $(cat "$PID"), version $(cat VERSION)"; else echo "not running"; fi ;;
+  logs)
+    [ -f "$LOG" ] || { echo "no log yet ($LOG)"; exit 0; }
+    tail -n 100 -f "$LOG" ;;
+  backup)
+    # feedback.json is the only data that cannot be rebuilt. Backups live outside the repo, mode 0600, last 5 kept.
+    DEST="${RECOM_BACKUP_DIR:-$HOME/Backups/recom}"
+    [ -f feedback.json ] || { echo "no feedback.json yet, nothing to back up"; exit 0; }
+    umask 077
+    mkdir -p "$DEST"
+    REAL="$(cd "$DEST" && pwd -P)"
+    case "$REAL/" in "$ROOT"/*) echo "refusing: backup dir $REAL is inside the repo"; exit 1 ;; esac
+    python3 -B -c 'import json,sys; json.load(open("feedback.json"))' 2>/dev/null \
+      || { echo "feedback.json is not valid JSON; not backing up a corrupt file (restore an older backup instead)"; exit 1; }
+    OUT="$REAL/feedback-$(date +%Y%m%d-%H%M%S)-$$.json"  # pid keeps two backups in one second apart
+    cp feedback.json "$OUT"
+    chmod 600 "$OUT"
+    ls -1t "$REAL"/feedback-*.json | tail -n +6 | while read -r old; do rm -f "$old"; done
+    echo "backed up to $OUT" ;;
+  *)
+    echo "usage: bin/recom start|stop|status|logs|backup"; exit 2 ;;
+esac
