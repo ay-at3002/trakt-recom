@@ -1,4 +1,4 @@
-# Wave 1 work order: Frontend team
+# First audit work order: Frontend team
 
 **You own ONLY these files:** static/index.html, static/app.js, static/charts.js, static/directives.js. Never edit any other file.
 Findings marked SHARED touch files owned by another team as well: do only the part that lives in YOUR files and leave the rest to the other team (their order lists the same finding).

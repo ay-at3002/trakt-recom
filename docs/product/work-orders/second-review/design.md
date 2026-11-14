@@ -1,4 +1,4 @@
-# Wave 3 work order: Design systems team
+# Second review work order: Design systems team
 
 **You own ONLY these files:** static/style.css, static/tokens.css, static/favicon.svg, static/fonts.css. Never edit any other file.
 SHARED findings touch files owned by another team as well: do only the part in YOUR files.

@@ -10,7 +10,7 @@ are engineer-days for one engineer who knows the codebase and are assumptions. T
 quoted from the PRD and review inputs and must be re-verified at the release gate.
 
 Companion documents: `PRD.md`, `UX_RESEARCH.md`, `METRICS.md`, `DECISIONS.md` (decision log D1 to D11), `BACKLOG.md`
-(prioritised work, RICE), `wave1/*.md` (the first wave of reviewer work orders).
+(prioritised work, RICE), `work-orders/first-audit/*.md` (the first round of reviewer work orders).
 
 ---
 
@@ -55,7 +55,7 @@ Performance reviewer; Security reviewer; Tech writer; Analytics PM.
 Note on shared files: `static/index.html` and `static/app.js` are the contention points (WS3, WS5, WS6 all edit them).
 The Frontend Lead is the single merge owner for both; FE1 owns `app.js`, FE2 owns `index.html` and `style.css`
 coordination, and the Dataviz engineer is limited to the Insights markup region and `charts.js`. Any item listed as
-SHARED in a work order is split by file, as done in wave 1.
+SHARED in a work order is split by file, as done in the first audit.
 
 ## 3. Milestones (relative timeboxes)
 
@@ -64,7 +64,7 @@ CTO review and a stakeholder demo (section 9).
 
 | Milestone | Window | Theme | Exit criteria | Backlog items |
 |---|---|---|---|---|
-| MS0 Kickoff and decisions | D+0 to D+1 | Decide before building | Owner decisions recorded in `DECISIONS.md`: opt-in local event log (METRICS M0, PRD Q2), self-host font and Alpine (Q3), mobile/TV stance (Q8), match-percent relabel direction (Q1/Q4/Q5), button wording. Wave 1 work orders triaged. Backlog baselined | R-27, decisions behind R-08, R-10, R-16 |
+| MS0 Kickoff and decisions | D+0 to D+1 | Decide before building | Owner decisions recorded in `DECISIONS.md`: opt-in local event log (METRICS M0, PRD Q2), self-host font and Alpine (Q3), mobile/TV stance (Q8), match-percent relabel direction (Q1/Q4/Q5), button wording. First audit work orders triaged. Backlog baselined | R-27, decisions behind R-08, R-10, R-16 |
 | MS1 Foundation hardening | D+1 to D+5 | Close blockers and cheap high-value fixes | Host/Origin checks, atomic token write and refresh lock, runtime leak guard, toast accessibility, contrast tokens, OAuth state and body caps, self-hosted font and Alpine, docs drift fixed. All offline tests green | R-01 to R-07, R-10, R-12, R-13 (part) |
 | MS2 Clarity and first-screen experience | D+5 to D+10 | Make the home page answer "what tonight" | Match percent explained and consistent across rows and search, feedback semantics explained with a feedback list, Tune disclosure, hero quick actions, reduced default rows, time-to-hero target measured, Insights wording plain | R-08, R-14, R-17, R-20 to R-25, R-28, R-30, R-33 |
 | MS3 Measure | D+8 to D+14 (overlaps MS2) | Instrument opt-in, locally | Event writer behind `RECOM_EVENTS` default off, server timing, sync events, `/api/health`, durable `feedback.json`, 429 backoff, browser events M6 and M7 | R-11, R-15, R-16, R-18, R-19, R-31 |
@@ -130,7 +130,7 @@ R = does the work, A = single accountable owner, C = consulted, I = informed. On
 Above the CTO: the owner (the real user) holds final say on direction. Per the owner's standing rules, any
 workflow fan-out of more than 3 subagents, any move to a higher model or effort tier, and any Trakt, Databricks or
 workspace write needs the owner's explicit approval in that turn. This program does not assume that approval; each
-wave requests it (decision D2 and D3 record the earlier delegation and the Sonnet default).
+round requests it (decision D2 and D3 record the earlier delegation and the Sonnet default).
 
 ## 6. Risk register (top 10)
 
@@ -213,7 +213,7 @@ All stakeholder views are simulated; real sign-off is the CTO and the owner.
 | When | Meeting | Attendees | Output |
 |---|---|---|---|
 | Daily, 15 min | Stand-up (async note allowed) | Workstream leads, PgM | Blockers, file-lock conflicts, status per item |
-| Twice weekly | Triage | PgM, PdM, CTO, QA | New findings ranked into the backlog (RICE), wave scope |
+| Twice weekly | Triage | PgM, PdM, CTO, QA | New findings ranked into the backlog (RICE), round scope |
 | Weekly, Monday | Planning and risk review | CTO, PdM, PgM, leads | Week plan, top 10 risks re-scored, scope changes via freeze table |
 | Weekly, mid-week | Design and accessibility review | Staff Designer, A11y, UXR, FE Lead | Visual and a11y decisions, heuristic findings closed |
 | Weekly, mid-week | Engineering and security review | BE, Sec, Perf, QA, FE Lead | Review findings merged into backlog section; peer review assignments |
@@ -231,7 +231,7 @@ Status reporting: the PgM keeps the plan in the multi-task progress tracker and 
 ## 10. Engineering review findings (placeholder)
 
 Five specialist reviewer findings are in flight and the CTO merges them into `BACKLOG.md` section
-"Engineering review findings (to be merged)". Until then, the wave 1 work orders in `docs/product/wave1/` are the
+"Engineering review findings (to be merged)". Until then, the first-audit work orders in `docs/product/work-orders/first-audit/` are the
 only reviewed engineering input, and the security and operations items in this plan come from the simulated
 stakeholder review of the code, to be verified by reading the code before any change.
 
@@ -242,4 +242,4 @@ stakeholder review of the code, to be verified by reading the code before any ch
 3. Mobile or tablet access on the home network (Q8): confirm out of scope for v1, or open a freeze entry.
 4. Score label direction (Q1, Q4, Q5): relabel to "crowd + taste" or similar, and search fit made consistent with rows.
 5. Streaming availability stays out of scope: confirm, with the "Open on Trakt" wording change.
-6. Permission for the next wave: number of agents, model tier, and whether to proceed.
+6. Permission for the next round: number of agents, model tier, and whether to proceed.

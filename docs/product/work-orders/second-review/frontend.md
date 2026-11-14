@@ -1,4 +1,4 @@
-# Wave 3 work order: Frontend team
+# Second review work order: Frontend team
 
 **You own ONLY these files:** static/index.html, static/app.js, static/charts.js, static/directives.js. Never edit any other file.
 SHARED findings touch files owned by another team as well: do only the part in YOUR files.

@@ -8,7 +8,9 @@ Facts the runbook relies on:
 - `log_message` is silenced. The only log output is to stderr: a traceback for unexpected errors, `WARNING leak guard dropped ...` from `engine.py`, and the startup line `Recom running at http://localhost:5173`. There is no `/api/health` (that is G14) and no log file.
 - The repo has zero commits (G1). Nothing below that needs git works until the first commit.
 
-## 1. One-command start and stop (proposal)
+## 1. One-command start and stop (shipped as `bin/recom`)
+
+Status: `bin/recom` and `bin/check` now exist and are the source of truth; the script text below is the original proposal and may differ in detail. `.run/` and other local files are listed in `.gitignore`.
 
 Proposed `bin/recom` (about 25 lines; chmod +x). Foreground-safe, background by default, PID file in `.run/` (add `.run/` to `.gitignore`):
 

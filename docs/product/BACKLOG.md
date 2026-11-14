@@ -37,7 +37,7 @@ Milestones: MS0 D+0 to D+1, MS1 D+1 to D+5, MS2 D+5 to D+10, MS3 D+8 to D+14, MS
 D+18, MS6 v1.1 and growth decision D+19 onward (see `PROGRAM.md` section 3).
 
 Source tags: **PRD** gap or open question; **UX** UX researcher issue; **CASUAL / CINE / OPS / EXEC** simulated
-stakeholder ask; **MET** analytics instrumentation (METRICS section 6 item); **W1** wave 1 reviewer work order.
+stakeholder ask; **MET** analytics instrumentation (METRICS section 6 item); **W1** first-audit reviewer work order.
 
 ## 2. Backlog
 
@@ -74,7 +74,7 @@ stakeholder ask; **MET** analytics instrumentation (METRICS section 6 item); **W
 | 29 | R-29 | Score breakdown on hero and cards: consensus, tag affinity, feedback, source and vibe parts with real weights; state "mostly crowd rating" when consensus dominates | CINE | 6 | 2 | 0.6 | 2.0 | 3.6 | FEL with BE | L | MS6 (start in MS2 if R-08 shows demand) | R-08 first. Needs a stable score API contract; update LLD |
 | 30 | R-30 | Search: label scope or honour the Shows/Movies toggle, do not pre-select the first result so Enter does not open Trakt immediately, add inline Like and hide, align fit with row match (Q4, Q5) | UX, CINE | 5 | 1 | 0.7 | 1.0 | 3.5 | FE | M | MS2 | Fit consistency is part of R-08 |
 | 31 | R-31 | Server timing: `Server-Timing` header and `recs_served` timing, consistent static caching (METRICS M3) to evidence p95 under 100 ms | OPS, MET | 5 | 0.5 | 0.6 | 0.5 | 3.0 | BE (Perf accountable) | S | MS3 | Feeds gate 6 |
-| 32 | R-32 | Wave 1 hero and performance high findings: collapsed hero toggle overlapping the toolbar (W1-FL-2), W1-PR-1 and the remaining wave 1 items after triage | W1 | 8 | 1 | 0.7 | 2.0 | 2.8 | FE (Perf accountable) | L | MS1 to MS4 | Verify each finding in code first (work-order rule). Frontend performance is first-class (D11) |
+| 32 | R-32 | First-audit hero and performance high findings: collapsed hero toggle overlapping the toolbar (W1-FL-2), W1-PR-1 and the remaining first-audit items after triage | W1 | 8 | 1 | 0.7 | 2.0 | 2.8 | FE (Perf accountable) | L | MS1 to MS4 | Verify each finding in code first (work-order rule). Frontend performance is first-class (D11) |
 | 33 | R-33 | Narrow-window header: collapse controls, no placeholder clipping, no "For you" wrapping | UX | 3 | 0.5 | 0.8 | 0.5 | 2.4 | SD with FE | S | MS2 | |
 | 34 | R-34 | Operations docs: start and stop, launchd or systemd user service example, where state lives, how to wipe the cache, how to revoke the Trakt app token, a logout route (verify none exists), `.env` kept out of any packaging | OPS | 3 | 1 | 0.7 | 1.0 | 2.1 | TW (BE for logout) | M | MS4 | |
 | 35 | R-35 | Discovery control: popularity or vote-count ceiling, "penalise consensus" slider, mainstream to niche toggle on top picks | CINE | 5 | 2 | 0.5 | 3.0 | 1.7 | BE with FEL | L | MS6 | Tests PRD R2. Candidate; needs a freeze entry |
@@ -124,7 +124,7 @@ Merge protocol for the CTO:
    data durability is flagged GATE.
 4. Then re-sort the whole table by RICE (GATE items first) and update the milestone column; the PgM updates the
    dependency map and risk register in `PROGRAM.md`.
-5. Treat reviewer output as unverified until the code is read: wave 1 work orders already require "verify before
+5. Treat reviewer output as unverified until the code is read: first-audit work orders already require "verify before
    changing".
 
 | ID | Finding | Reviewer | R | I | C | E | RICE | Owner | Size | Milestone | Status |

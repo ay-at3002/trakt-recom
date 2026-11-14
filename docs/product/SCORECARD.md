@@ -86,6 +86,10 @@ Cheaper and better: several reviewer findings were deterministic (every class in
 2. **Balance work orders by size, not by topic.** Split a team's order when it carries more than about five items or more than one new kind of deliverable, and give the surplus to a second session.
 3. **Watch test suite runtime as a quality signal.** The suite grew from about 1 s to about 9 s between rounds; speed regressions are raised at once, not at release.
 
+## Capacity incident (CPTO)
+
+The Backend session stopped mid-task on the account's 5-hour usage limit ("resets 11:10am Asia/Calcutta") and left three tests failing: two asserted old script text and an old error message that it had already changed on purpose, and one backup test had not been re-checked. The cause was mine: no budget was set for the foundry, and three sessions plus review workflows (the reviews alone used roughly 5 million agent tokens) ran in parallel. Consequences recorded as K9 data points: a full review round costs about 0.6 to 1.0 million agent tokens, the product organisation about 0.9 million, and the team sessions are not metered per session. Rule: D26 above.
+
 ## Next readings
 
 At release: final K1 through K8 per team, plus K9 and K10 captured from session usage and timestamps, and a comparison against these numbers.

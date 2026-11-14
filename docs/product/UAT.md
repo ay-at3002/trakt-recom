@@ -152,4 +152,4 @@ CEO signature: ______________________   CPTO signature: ______________________
 | Verify no third-party network requests in a fresh session to confirm criterion 9 | Cross-browser auditor |
 | Run Safari and Firefox passes of S1 to S13 | Cross-browser auditor (G5) |
 | Collect the CEO's file snapshot id and commit after sign-off | CPTO (G1) |
-| Triage every Fail from this sheet into B, M, L and feed into the next wave | CPTO |
+| Triage every Fail from this sheet into B, M, L and feed into the next round | CPTO |
