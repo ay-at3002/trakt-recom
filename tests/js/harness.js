@@ -1,5 +1,6 @@
 // Loads the real static/charts.js and static/app.js into a vm sandbox with minimal browser stubs.
-// No npm packages; run with `node --test tests/js/`.
+// No npm packages. Run with `node --test tests/js/*.test.js` (the glob form: on Node 22 passing the bare directory
+// fails with MODULE_NOT_FOUND). bin/check does this and fails loudly if the glob matches nothing.
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
@@ -42,7 +43,7 @@ function loadCharts() {
 }
 
 /** A fresh app() instance. `fetchLog` records every request; `respond(url, init)` returns {ok,status,json}. */
-function loadApp(respond) {
+function loadApp(respond, { charts = false, directives = false } = {}) {
   const fetchLog = [];
   const ctx = makeSandbox({
     fetch: async (url, init) => {
@@ -51,6 +52,8 @@ function loadApp(respond) {
       return { ok: true, status: 200, json: async () => ({}), ...r };
     },
   });
+  if (charts) load("charts.js", ctx);
+  if (directives) ctx.window.__recomDirectives = true;
   load("app.js", ctx);
   const app = vm.runInContext("app()", ctx);
   // Alpine magics the component touches

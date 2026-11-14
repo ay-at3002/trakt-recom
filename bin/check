@@ -1,39 +1,77 @@
 #!/bin/sh
 # Pre-commit and pre-release checks (docs/product/OPERATIONS.md section 6). Exits non-zero on the first failure.
+#   bin/check                 run everything
+#   bin/check py|js|secrets   run one group only (what the tests drive)
+#   bin/check install-hook    install this script as the git pre-commit hook (opt-in, never overwrites another hook)
 set -eu
 cd "$(dirname "$0")/.."
 step() { printf '\n== %s\n' "$1"; }
 
-step "Python tests"
-python3 -B -m unittest discover -s tests
+if [ "${1:-}" = "install-hook" ]; then
+  git rev-parse --git-dir >/dev/null 2>&1 || { echo "not a git repository"; exit 1; }
+  hook="$(git rev-parse --git-path hooks/pre-commit)"
+  [ -e "$hook" ] && { echo "refusing: $hook already exists"; exit 1; }
+  mkdir -p "$(dirname "$hook")"
+  printf '#!/bin/sh\nexec "$(git rev-parse --show-toplevel)/bin/check"\n' >"$hook"
+  chmod +x "$hook"
+  echo "installed $hook"
+  exit 0
+fi
 
-step "Compile check (no .pyc written)"
-python3 -B -c '
+
+run_py() {
+  step "Python tests"
+  python3 -B -m unittest discover -s tests
+
+  step "Compile check (no .pyc written)"
+  python3 -B -c '
 import sys
 for f in sys.argv[1:]:
     compile(open(f).read(), f, "exec")
     print("ok", f)
 ' server.py engine.py trakt.py feedback.py
+}
 
-step "JS syntax"
-for f in static/*.js; do
-  case "$f" in */alpine.min.js) continue ;; esac
-  node --check "$f" && echo "ok $f"
-done
+run_js() {
+  step "JS syntax"
+  for f in static/*.js; do
+    [ -e "$f" ] || continue
+    case "$f" in */alpine.min.js) continue ;; esac
+    node --check "$f" && echo "ok $f"
+  done
 
-step "JS unit tests"
-node --test tests/js/*.test.js
+  step "JS unit tests"
+  set -- tests/js/*.test.js
+  [ -e "$1" ] || { echo "FAIL: no JS test files match tests/js/*.test.js"; exit 1; }
+  node --test "$@"
+}
 
+run_secrets() {
 step "Secrets guard"
+# What it checks: no secret-named file (env files, tokens*.json, feedback.json*, *.pem, *.bak, *.tmp, cache/, .run/) is
+# tracked, staged, or sitting untracked and not ignored; and a sample of such paths is git-ignored.
+# What it does NOT check: file contents and git history.
+SECRET_RE='(^|/)(\.env(\..*)?|tokens.*\.json.*|feedback\.json.*)$|(^|/)[^/]*\.(pem|bak|tmp)$|^cache/|^\.run/'
 if git rev-parse --git-dir >/dev/null 2>&1; then
-  bad="$(git ls-files --cached | grep -E '(^|/)(\.env|tokens\.json|feedback\.json|feedback\.json\..*)$|^cache/' || true)"
-  if [ -n "$bad" ]; then echo "FAIL: secrets or local data are tracked or staged:"; echo "$bad"; exit 1; fi
-  for p in .env tokens.json feedback.json cache; do
+  bad="$(git ls-files --cached | grep -E "$SECRET_RE" | grep -vE '(^|/)\.env\.example$' || true)"
+  if [ -n "$bad" ]; then echo "FAIL: secret-named or local-data files are tracked or staged:"; echo "$bad"; exit 1; fi
+  loose="$(git status --porcelain --untracked-files=all | sed -n 's/^?? //p' | grep -E "$SECRET_RE" | grep -vE '(^|/)\.env\.example$' || true)"
+  if [ -n "$loose" ]; then echo "FAIL: secret-named files are untracked and not ignored (git add . would stage them):"; echo "$loose"; exit 1; fi
+  for p in .env .env.local tokens.json tokens.json.tmp feedback.json feedback.json.v1.bak cache/x.json .run/recom.log key.pem; do
     git check-ignore -q "$p" || { echo "FAIL: $p is not git-ignored"; exit 1; }
   done
-  echo "ok: nothing secret is tracked or staged, and all four paths are ignored"
+  echo "ok: no secret-named file is tracked, staged or loose; 9 sample paths are git-ignored. Contents and history are not scanned."
 else
-  echo "not a git repository: guard skipped"
+  echo "FAIL: not a git repository, so the secrets guard cannot run"; exit 1
 fi
 
+}
+
+case "${1:-all}" in
+  py) run_py ;;
+  js) run_js ;;
+  secrets) run_secrets ;;
+  all) run_py; run_js; run_secrets ;;
+  *) echo "usage: bin/check [py|js|secrets|install-hook]"; exit 2 ;;
+esac
 printf '\nAll checks passed.\n'

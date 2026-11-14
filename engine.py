@@ -345,7 +345,7 @@ def _memo_put(table, key, data, value):
 
 def _profile(kind, data, halflife_days, fb, now=None, residual=False):
     """build_profile, memoized per synced state, memory setting and feedback version."""
-    key = (kind, halflife_days, residual, feedback.VERSION, str(feedback.FILE))
+    key = (kind, halflife_days, residual, feedback.signature(), str(feedback.FILE))
     hit = _memo_get("profile", key, data)
     if hit is None:
         hit = build_profile(data["watched"], data["ratings"], KINDS[kind], halflife_days, fb, now, residual)
@@ -391,6 +391,16 @@ def _shares(terms):
     return out
 
 
+def _feedback(kind):
+    """(feedback for a kind, error text). A corrupt or newer feedback file must not take every read endpoint down:
+    reads continue without feedback and report why; writes still fail loudly and the file is never touched."""
+    try:
+        return feedback.get(kind), None
+    except feedback.SchemaError as e:
+        print(f"WARNING feedback ignored for reads: {e}", file=sys.stderr)
+        return {}, f"{e}. Recommendations ignore your feedback until this is fixed (bin/recom backup, then restore a good copy)."
+
+
 def _gate(item, hidden_ids, blocked):
     """The "never recommend watched" gate for one candidate."""
     return item["ids"]["trakt"] not in hidden_ids and not (_keys(item) & blocked)
@@ -416,13 +426,13 @@ def _public(item):
 
 def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=False, fresh=False, include_pool=False):
     data = load(kind, refresh, fresh)
-    memo_key = (kind, halflife_days, vibe_text, tuple(vibe_chips), feedback.VERSION, str(feedback.FILE))
+    memo_key = (kind, halflife_days, vibe_text, tuple(vibe_chips), feedback.signature(), str(feedback.FILE))
     if not include_pool:
         hit = _memo_get("recs", memo_key, data)
         if hit is not None:
             return hit
     key = KINDS[kind]
-    fb = feedback.get(kind)
+    fb, fb_error = _feedback(kind)
     now = datetime.now(timezone.utc)
     prof = _profile(kind, data, halflife_days, fb, now)
     affinity, seen_keys = prof["affinity"], prof["seen_keys"]  # what you like: rows, reasons, dashboard
@@ -464,14 +474,19 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
                  + (W_VIBE * vibe if vibe_on else 0) + (W_FEEDBACK * fb_score if fb_on else 0)) / total_w
 
         terms = {"consensus": W_QUALITY * quality, "taste": W_AFFINITY * aff01, "source": W_SOURCE * source,
-                 "vibe": W_VIBE * (vibe or 0) if vibe_on else 0.0, "feedback": W_FEEDBACK * fb_score if fb_on else 0.0}
-        breakdown = _shares(terms)  # the very terms summed into `total`, so it is the scorer's own arithmetic
+                 "vibe": W_VIBE * (vibe or 0) if vibe_on else 0.0,
+                 # only a pull UP is a reason for the match: its lift above neutral. A pull down is a penalty, not a share.
+                 "feedback": W_FEEDBACK * (fb_score - 0.5) if fb_on and fb_score > 0.5 else 0.0}
+        breakdown = _shares(terms)  # the same weighted terms as `total`, except feedback, which counts only when it raises the match (a penalty is reported in the labels, never as a share)
         breakdown["labels"] = {
             "consensus": f"Community rating {round(item.get('rating') or 0, 1)}",
             "taste": f"Taste fit {round(aff01 * 100)}%",
             "source": "Trakt recommends it" if in_recs else "Related to a title you rated" if related else "Not suggested by Trakt",
             "vibe": f"Vibe match {round((vibe or 0) * 100)}%" if vibe_on else "No vibe set",
-            "feedback": ("Close to " + nearest if nearest else "Your likes and dislikes") if fb_on else "No feedback yet",
+            "feedback": ("No feedback yet" if not fb_on else
+                         ("Close to " + nearest + ", which you liked" if nearest else "Your likes raise the match") if fb_score > 0.5 else
+                         "Close to something you hid: lowers the match" if fb_score < 0.5 else
+                         "Your feedback does not change this title"),
         }
 
         why = []
@@ -605,7 +620,7 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
     in_rows = {g for r in rows for it in r["items"] for g in it["tags"]}
     wanted = [g for g, a in sorted(affinity.items(), key=lambda kv: -kv[1]) if a > 0][:10]
     metrics = {
-        "leaks_dropped": len(leaked), "pool_size": len(scored), "rows": len(rows), "titles_shown": sum(len(r["items"]) for r in rows),
+        "leaks_dropped": len(leaked), "feedback_error": fb_error, "pool_size": len(scored), "rows": len(rows), "titles_shown": sum(len(r["items"]) for r in rows),
         "diversity": round(sum(1 - _jaccard(set(a["tags"]), set(b["tags"])) for a, b in pairs) / len(pairs), 2) if pairs else None,
         "coverage": round(sum(1 for g in wanted if g in in_rows) / len(wanted), 2) if wanted else None,
         "novelty": round(sum(1 - min(math.log10((it["votes"] or 0) + 1) / 5, 1) for it in picks) / len(picks), 2) if picks else None,
@@ -631,9 +646,9 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
     }
     if include_pool:
         out["pool"] = [_public(r) for r in scored]
-    else:
+    elif not fb_error:  # never memoize a degraded answer
         _memo_put("recs", memo_key, data, out)
-        _memo_put("score", memo_key, data, lambda it: score(it)["score"])
+        _memo_put("score", memo_key, data, lambda it: score(it))  # the full scored dict: score, breakdown, tags, why
     return out
 
 
@@ -678,7 +693,7 @@ def search(query, halflife_days=365):
             if not data:
                 ctx[kind] = None
             else:
-                fb = feedback.get(kind)
+                fb = _feedback(kind)[0]
                 prof = _profile(kind, data, halflife_days, fb)
                 use_residual = data.get("verified") and evaluate(kind)["profile_target"] == "residual"
                 blocked = set()
@@ -687,25 +702,35 @@ def search(query, halflife_days=365):
                 scorer = None
                 if data.get("verified"):  # the rows' own scorer (D14); skipped while the state is half-built
                     recommend(kind, halflife_days)  # memoized; also registers the scorer
-                    scorer = _memo_get("score", (kind, halflife_days, "", (), feedback.VERSION, str(feedback.FILE)), data)
-                ctx[kind] = {"prof": prof, "blocked": blocked, "scorer": scorer,
+                    scorer = _memo_get("score", (kind, halflife_days, "", (), feedback.signature(), str(feedback.FILE)), data)
+                ctx[kind] = {"prof": prof, "blocked": blocked, "scorer": scorer, "fb": fb,
                              "aff": _profile(kind, data, halflife_days, fb, residual=True)["affinity"] if use_residual else prof["affinity"],
                              "hidden": {int(t) for t, f in fb.items() if f["action"] in HIDING}}
-        seen = fit = None
+        seen = fit = breakdown = None
         c = ctx[kind]
         if c:
             seen = bool(_keys(item) & (c["prof"]["seen_keys"] | c["blocked"])) or item["ids"]["trakt"] in c["hidden"]
             if c["scorer"]:
-                fit = c["scorer"](item)
+                scored_item = c["scorer"](item)
+                fit, breakdown = scored_item["score"], scored_item["breakdown"]
             else:  # state not ready: taste and community rating only
                 affs = [c["aff"].get(t, 0.0) for t in _tags(item)]
                 aff01 = (sum(affs) / len(affs) + 1) / 2 if affs else 0.5
                 fit = round((W_AFFINITY * aff01 + W_QUALITY * _quality(item)) / (W_AFFINITY + W_QUALITY) * 100)
-        poster = ((item.get("images") or {}).get("poster") or [None])[0]
+        images = item.get("images") or {}
+        first = lambda name: (images.get(name) or [None])[0]
+        poster, fanart, logo = first("poster"), first("fanart"), first("logo")
         out.append({
             "id": item["ids"]["trakt"], "type": typ, "title": item["title"], "year": item.get("year"),
             "poster": f"https://{poster}" if poster else None, "rating": round(item.get("rating") or 0, 1),
             "url": f"https://trakt.tv/{kind}/{item['ids']['slug']}", "seen": seen, "fit": fit,
+            # detail view (D25): everything the title dialog shows, in the shapes the rows use
+            "kind": kind, "overview": (item.get("overview") or "")[:240], "tagline": item.get("tagline") or "",
+            "tags": sorted(_tags(item)), "genres": sorted(_genres(item)), "runtime": item.get("runtime"),
+            "votes": item.get("votes") or 0,
+            "fanart": f"https://{fanart}" if fanart else None, "logo": f"https://{logo}" if logo else None,
+            "feedback": ((c["fb"].get(str(item["ids"]["trakt"])) or {}).get("action") if c else None),
+            "breakdown": breakdown,
         })
     return out
 
@@ -829,7 +854,7 @@ def insights(kind, halflife_days=365):
     data = load(kind)
     key = KINDS[kind]
     now = datetime.now(timezone.utc)
-    prof = build_profile(data["watched"], data["ratings"], key, halflife_days, feedback.get(kind), now)
+    prof = build_profile(data["watched"], data["ratings"], key, halflife_days, _feedback(kind)[0], now)
     aff, exp = prof["affinity"], prof["exposure"]
     items = [e[0] for e in prof["entries"].values()]
 

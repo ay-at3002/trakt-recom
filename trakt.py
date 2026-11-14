@@ -19,6 +19,7 @@ try:
     VERSION = (HERE / "VERSION").read_text().strip()
 except OSError:
     VERSION = "0.0.0"
+    print("WARNING: VERSION file missing or unreadable; User-Agent will say 0.0.0", file=__import__("sys").stderr)
 API = "https://api.trakt.tv"
 REDIRECT_URI = "http://localhost:5173/callback"  # must match the app's Settings on trakt.tv
 TOKENS = HERE / "tokens.json"

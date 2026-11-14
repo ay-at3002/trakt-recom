@@ -38,7 +38,11 @@ class BadParam(ValueError):
 
 
 def csp(html):
-    """Content-Security-Policy for the page; inline scripts are allowed by hash, computed from the current file."""
+    """Content-Security-Policy for the page; inline scripts are allowed by hash, computed from the current file.
+    Accepted risk (documented, not fixed): 'unsafe-eval' is required by the standard Alpine build and style-src
+    'unsafe-inline' by the :style bindings, so the policy is weak against injected HTML. The mitigation is that Trakt
+    text is only rendered with x-text and hrefs are built from fixed https://trakt.tv prefixes; keep x-html out of
+    templates, and consider Alpine's CSP build later."""
     hashes = " ".join("'sha256-" + base64.b64encode(hashlib.sha256(m.encode()).digest()).decode() + "'"
                       for m in re.findall(r"<script>(.*?)</script>", html, re.S))
     return ("default-src 'self'; img-src 'self' https://*.trakt.tv data:; "
@@ -131,6 +135,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(401, {"error": "login"})  # includes a token Trakt revoked before it expired
         if isinstance(e, BadParam):
             return self.json(400, {"error": str(e)})
+        if isinstance(e, feedback.SchemaError):  # only reachable on writes: reads degrade instead
+            traceback.print_exception(e, file=sys.stderr)
+            return self.json(500, {"error": "feedback.json is unreadable, so feedback was not saved. Restore a backup (bin/recom backup keeps copies)."})
         if isinstance(e, trakt.TransientError):
             return self.json(503, {"error": "Trakt unreachable"})
         if isinstance(e, urllib.error.HTTPError):

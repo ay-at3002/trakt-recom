@@ -65,8 +65,15 @@ def _load():
         raise SchemaError(f"feedback.json has an invalid version {found!r}")
     if found > SCHEMA_VERSION:
         raise SchemaError(f"feedback.json is version {found}, this Recom understands up to {SCHEMA_VERSION}; upgrade Recom")
-    if any(not isinstance(data.get(k, {}), dict) for k in ("shows", "movies")):
-        raise SchemaError("feedback.json has a malformed kind section; restore a backup")
+    for kind in ("shows", "movies"):
+        bucket = data.get(kind, {})
+        if not isinstance(bucket, dict):
+            raise SchemaError("feedback.json has a malformed kind section; restore a backup")
+        for tid, f in bucket.items():  # a hand-edited entry must fail here, not as a 500 deep inside the engine
+            if not (isinstance(f, dict) and f.get("action") in ACTIONS and isinstance(f.get("tags"), list)
+                    and isinstance(f.get("title"), str) and isinstance(f.get("at"), (int, float))
+                    and not isinstance(f.get("at"), bool) and str(tid).isdigit()):
+                raise SchemaError(f"feedback.json has a malformed entry {kind}/{tid}; restore a backup")
     v = found
     while v < SCHEMA_VERSION:
         if v not in MIGRATIONS:
@@ -75,6 +82,15 @@ def _load():
         v += 1
     data["version"] = SCHEMA_VERSION
     return data, found
+
+
+def signature():
+    """Changes whenever feedback changes, including hand edits and restored backups: memo key for the engine."""
+    try:
+        st = FILE.stat()
+        return (VERSION, st.st_mtime_ns, st.st_size)
+    except OSError:
+        return (VERSION, 0, 0)
 
 
 def get(kind):

@@ -103,6 +103,121 @@ class BreakdownTest(Isolated):
             trakt.request, trakt.access_token = (orig[0], orig[1])
 
 
+class FeedbackTruthTest(Isolated):
+    def pool(self):
+        engine._cache["shows"] = make_state()
+        return {p["title"]: p for p in engine.recommend("shows", include_pool=True)["pool"]}
+
+    def test_a_disliked_neighbour_is_never_shown_as_a_positive_reason(self):
+        feedback.record("shows", 10, "dislike", ["drama"], "Fresh Drama")
+        near = self.pool()["Popular 20"]   # drama + crime: overlaps the disliked title's tags
+        self.assertEqual(near["breakdown"]["feedback"], 0)
+        self.assertEqual(near["breakdown"]["labels"]["feedback"], "Close to something you hid: lowers the match")
+        self.assertEqual(sum(near["breakdown"][k] for k in PARTS), 100)
+        self.assertNotIn("liked", near["breakdown"]["labels"]["feedback"])
+
+    def test_a_liked_neighbour_shows_a_positive_share_and_names_it(self):
+        feedback.record("shows", 10, "like", ["drama"], "Fresh Drama")
+        near = self.pool()["Popular 20"]
+        self.assertGreater(near["breakdown"]["feedback"], 0)
+        self.assertEqual(near["breakdown"]["labels"]["feedback"], "Close to Fresh Drama, which you liked")
+        self.assertEqual(sum(near["breakdown"][k] for k in PARTS), 100)
+
+    def test_unrelated_titles_are_neutral_not_a_reason(self):
+        feedback.record("shows", 10, "like", ["drama"], "Fresh Drama")
+        far = self.pool()["Fresh Anime"]   # animation: no tag overlap with the liked title
+        self.assertEqual(far["breakdown"]["feedback"], 0)
+        self.assertEqual(far["breakdown"]["labels"]["feedback"], "Your feedback does not change this title")
+        self.assertEqual(sum(far["breakdown"][k] for k in PARTS), 100)
+
+    def test_the_penalty_still_lowers_the_score_while_its_share_reads_zero(self):
+        before = self.pool()["Popular 20"]["score"]
+        feedback.record("shows", 10, "dislike", ["drama"], "Fresh Drama")
+        self.assertLess(self.pool()["Popular 20"]["score"], before)
+
+    def test_every_item_sums_to_100_under_mixed_feedback(self):
+        feedback.record("shows", 10, "like", ["drama"], "A")
+        feedback.record("shows", 11, "dislike", ["animation"], "B")
+        pool = self.pool()
+        for p in pool.values():
+            self.assertEqual(sum(p["breakdown"][k] for k in PARTS), 100, p["title"])
+
+
+class FeedbackDegradeTest(Isolated):
+    def setUp(self):
+        super().setUp()
+        self.trakt_orig = (trakt.request, trakt.access_token)
+        engine._cache["shows"] = make_state()
+
+    def tearDown(self):
+        trakt.request, trakt.access_token = self.trakt_orig
+        super().tearDown()
+
+    def corrupt(self, text="{broken"):
+        feedback.FILE.write_text(text)
+        self.addCleanup(lambda: None)
+
+    def test_reads_degrade_to_no_feedback_with_a_clear_message(self):
+        import contextlib, io
+        feedback.record("shows", 10, "dislike", ["drama"], "Fresh Drama")
+        good = engine.recommend("shows")
+        self.assertIsNone(good["metrics"]["feedback_error"])
+        self.corrupt()
+        with contextlib.redirect_stderr(io.StringIO()):
+            res = engine.recommend("shows")
+        self.assertIn("not valid JSON", res["metrics"]["feedback_error"])
+        self.assertIn("ignore your feedback", res["metrics"]["feedback_error"])
+        self.assertTrue(res["rows"])
+        self.assertEqual(res["hidden"], [])          # feedback ignored, so nothing is reported as hidden
+        self.assertEqual(feedback.FILE.read_text(), "{broken")
+
+    def test_the_file_is_never_overwritten_by_reads_or_failed_writes(self):
+        import contextlib, io
+        self.corrupt('{"version": 99, "shows": {}}')
+        with contextlib.redirect_stderr(io.StringIO()):
+            engine.recommend("shows")
+            engine.insights("shows")
+        with self.assertRaises(feedback.SchemaError):
+            feedback.record("shows", 1, "like")        # writes keep failing loudly
+        self.assertEqual(feedback.FILE.read_text(), '{"version": 99, "shows": {}}')
+
+    def test_insights_and_search_degrade_too(self):
+        import contextlib, io
+        self.corrupt()
+        trakt.access_token = lambda: "t"
+        trakt.request = lambda *a, **k: [{"type": "show", "show": item(300, "Brand New")}]
+        with contextlib.redirect_stderr(io.StringIO()):
+            ins = engine.insights("shows")
+            res = engine.search("brand")
+        self.assertIn("feedback_error", ins["recs"])
+        self.assertIsNotNone(ins["recs"]["feedback_error"])
+        self.assertEqual([r["title"] for r in res], ["Brand New"])
+
+    def test_fixing_the_file_clears_the_error_without_a_restart(self):
+        import contextlib, io
+        self.corrupt()
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertIsNotNone(engine.recommend("shows")["metrics"]["feedback_error"])
+        feedback.FILE.write_text(json.dumps({"version": 1, "shows": {"10": {"action": "dislike", "tags": ["drama"], "title": "Fresh Drama", "at": 1.0}}}))
+        res = engine.recommend("shows")                # same process, same data: the memo must not serve the degraded answer
+        self.assertIsNone(res["metrics"]["feedback_error"])
+        self.assertEqual([h["id"] for h in res["hidden"]], [10])
+
+    def test_malformed_entries_are_a_schema_error_not_a_later_500(self):
+        good = {"action": "like", "tags": [], "title": "T", "at": 1.0}
+        bad_entries = [None, "x", {**good, "action": "bogus"}, {**good, "tags": "drama"}, {**good, "title": 5},
+                       {**good, "at": "now"}, {**good, "at": True}, {k: v for k, v in good.items() if k != "at"}]
+        for entry in bad_entries:
+            feedback.FILE.write_text(json.dumps({"version": 1, "shows": {"1": entry}}))
+            with self.assertRaises(feedback.SchemaError, msg=repr(entry)):
+                feedback.get("shows")
+        feedback.FILE.write_text(json.dumps({"version": 1, "shows": {"abc": good}}))
+        with self.assertRaises(feedback.SchemaError):
+            feedback.get("shows")
+        feedback.FILE.write_text(json.dumps({"version": 1, "shows": {"1": good}}))
+        self.assertEqual(feedback.get("shows")["1"]["title"], "T")
+
+
 class FeedbackSchemaTest(Isolated):
     def test_new_files_carry_the_version_key(self):
         feedback.record("shows", 1, "like", ["drama"], "T")
@@ -200,16 +315,25 @@ class BinScriptsTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.repo = Path(self.tmp.name) / "repo"
         (self.repo / "bin").mkdir(parents=True)
-        shutil.copy(ROOT / "bin" / "recom", self.repo / "bin" / "recom")
+        for name in ("recom", "check"):
+            shutil.copy(ROOT / "bin" / name, self.repo / "bin" / name)
+        shutil.copy(ROOT / "feedback.py", self.repo / "feedback.py")   # backup validates with the server's own loader
+        shutil.copy(ROOT / ".gitignore", self.repo / ".gitignore")
         (self.repo / "VERSION").write_text("0.0.1\n")
         self.backups = Path(self.tmp.name) / "backups"
 
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_recom(self, cmd, backup_dir=None):
+    def run_recom(self, *cmd, backup_dir=None):
         env = {**os.environ, "RECOM_BACKUP_DIR": str(backup_dir or self.backups)}
-        return subprocess.run(["sh", str(self.repo / "bin" / "recom"), cmd], capture_output=True, text=True, env=env, timeout=30)
+        return subprocess.run(["sh", str(self.repo / "bin" / "recom"), *cmd], capture_output=True, text=True, env=env, timeout=30)
+
+    def run_check(self, mode, cwd=None):
+        return subprocess.run(["sh", str(self.repo / "bin" / "check"), mode], capture_output=True, text=True, cwd=cwd or self.repo, timeout=60)
+
+    def git(self, *args):
+        return subprocess.run(["git", *args], cwd=self.repo, capture_output=True, text=True, check=True)
 
     def test_backup_is_private_outside_the_repo_and_keeps_five(self):
         (self.repo / "feedback.json").write_text(json.dumps({"version": 1, "shows": {}}))
@@ -245,12 +369,146 @@ class BinScriptsTest(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
         self.assertIn("usage", r.stdout)
 
-    def test_scripts_are_executable_and_check_covers_every_gate(self):
+    def test_backup_refuses_files_the_server_would_refuse(self):
+        for text in ('{"version": 99, "shows": {}}', "[]", '{"shows": {"1": {"action": "bogus"}}}'):
+            (self.repo / "feedback.json").write_text(text)
+            r = self.run_recom("backup")
+            self.assertNotEqual(r.returncode, 0, text)
+            self.assertFalse(list(self.backups.glob("*.json")) if self.backups.exists() else [], text)
+
+    def test_logs_without_follow_returns(self):
+        (self.repo / ".run").mkdir()
+        (self.repo / ".run" / "recom.log").write_text("a\nb\nc\n")
+        self.assertEqual(self.run_recom("logs", "-n", "2").stdout, "b\nc\n")
+
+    # ---- pid safety ----
+    def spawn(self, ours):
+        """pid of a detached sleeping process whose command line does (ours) or does not contain this repo's server.py.
+        Detached like the real server, so it is not our child and never lingers as a zombie."""
+        extra = f" {self.repo.resolve() / 'server.py'}" if ours else ""
+        r = subprocess.run(["sh", "-c", f'{sys.executable} -B -c "import time; time.sleep(60)"{extra} >/dev/null 2>&1 & echo $!'],
+                           capture_output=True, text=True)
+        pid = int(r.stdout.strip())
+        self.addCleanup(self.reap, pid)
+        return pid
+
+    @staticmethod
+    def pid_alive(pid):
+        try:
+            os.kill(pid, 0)
+            return True
+        except ProcessLookupError:
+            return False
+
+    def reap(self, pid):
+        if self.pid_alive(pid):
+            os.kill(pid, 9)
+
+    def write_pid(self, pid):
+        (self.repo / ".run").mkdir(exist_ok=True)
+        (self.repo / ".run" / "recom.pid").write_text(f"{pid}\n")
+
+    def test_stop_never_signals_an_unrelated_process_with_a_stale_pid_file(self):
+        other = self.spawn(ours=False)
+        self.write_pid(other)
+        for cmd in ("status", "stop"):
+            r = self.run_recom(cmd)
+            self.assertIn("not running", r.stdout, cmd)
+            self.assertIn("not Recom's server", r.stderr, cmd)
+            self.assertTrue(self.pid_alive(other), f"{cmd} must not have killed pid {other}")
+            self.assertFalse((self.repo / ".run" / "recom.pid").exists())
+            self.write_pid(other)
+
+    def test_stop_terminates_our_server_and_waits_for_it(self):
+        ours = self.spawn(ours=True)
+        self.write_pid(ours)
+        self.assertIn(f"running pid {ours}", self.run_recom("status").stdout)
+        r = self.run_recom("stop")
+        self.assertIn("stopped", r.stdout)
+        self.assertFalse(self.pid_alive(ours), "stop returns only after the process has exited")
+        self.assertFalse((self.repo / ".run" / "recom.pid").exists())
+
+    def test_garbage_pid_files_are_treated_as_stale(self):
+        for junk in ("", "abc", "12 34", "-1"):
+            (self.repo / ".run").mkdir(exist_ok=True)
+            (self.repo / ".run" / "recom.pid").write_text(junk)
+            self.assertIn("not running", self.run_recom("status").stdout, junk)
+
+    def test_start_requires_env_and_private_run_dir(self):
+        r = self.run_recom("start")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("missing .env", r.stdout)
+        self.assertEqual((self.repo / ".run").stat().st_mode & 0o777, 0o700)
+
+    # ---- bin/check ----
+    def test_an_empty_js_test_glob_fails_loudly_and_a_present_one_runs(self):
+        (self.repo / "tests" / "js").mkdir(parents=True)
+        r = self.run_check("js")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("no JS test files match", r.stdout)
+        (self.repo / "tests" / "js" / "a.test.js").write_text('require("node:test")("runs", () => {});\n')
+        r = self.run_check("js")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("# pass 1", r.stdout)
+        (self.repo / "tests" / "js" / "a.test.js").write_text('require("node:test")("fails", () => { throw new Error("x"); });\n')
+        self.assertNotEqual(self.run_check("js").returncode, 0)
+
+    def test_the_real_check_script_wires_every_gate(self):
+        text = (ROOT / "bin" / "check").read_text()
+        for must in ("unittest discover", "compile(", "node --check", 'node --test "$@"', "tests/js/*.test.js", "run_secrets", "feedback"):
+            self.assertIn(must, text)
         for name in ("recom", "check"):
             self.assertTrue(os.access(ROOT / "bin" / name, os.X_OK), name)
-        check = (ROOT / "bin" / "check").read_text()
-        for must in ("unittest discover", "compile(", "node --check", "node --test tests/js/*.test.js", "Secrets guard", "feedback.json"):
-            self.assertIn(must, check)
+
+    def init_git(self):
+        self.git("init", "-q")
+        self.git("config", "user.email", "t@example.invalid")
+        self.git("config", "user.name", "t")
+
+    def test_secrets_guard_passes_on_a_clean_repo_and_says_what_it_checks(self):
+        self.init_git()
+        r = self.run_check("secrets")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Contents and history are not scanned", r.stdout)
+
+    def test_secrets_guard_flags_tracked_and_loose_secret_names(self):
+        self.init_git()
+        for name in (".env.local", "tokens.json.bak", "tokens.json.tmp", "feedback.json.v1.bak", "key.pem", "cache/shows.json", ".run/recom.log"):
+            path = self.repo / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_text("x")
+            self.git("add", "-f", name)
+            r = self.run_check("secrets")
+            self.assertNotEqual(r.returncode, 0, name)
+            self.assertIn(name, r.stdout)
+            self.git("rm", "-q", "--cached", "-f", name)
+            path.unlink()
+
+    def test_secrets_guard_flags_unignored_loose_files_and_missing_ignore_rules(self):
+        self.init_git()
+        (self.repo / ".gitignore").write_text("cache/\n")          # an incomplete ignore file
+        (self.repo / "tokens.json.bak").write_text("x")             # secret-named, untracked, not ignored
+        r = self.run_check("secrets")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("untracked and not ignored", r.stdout)
+        self.assertIn("tokens.json.bak", r.stdout)
+        (self.repo / "tokens.json.bak").unlink()
+        r = self.run_check("secrets")                               # nothing loose, but the rules are missing
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("is not git-ignored", r.stdout)
+
+    def test_secrets_guard_fails_outside_git_instead_of_skipping(self):
+        r = self.run_check("secrets")
+        self.assertNotEqual(r.returncode, 0)
+
+    def test_gitignore_covers_everything_the_tools_write(self):
+        self.init_git()
+        for name in (".run/recom.pid", ".run/recom.log", "tokens.json", "tokens.json.tmp", "feedback.json", "feedback.json.tmp",
+                     "feedback.json.v1.bak", "cache/shows.json", "cache/shows.tmp", ".env", ".env.local", "server.pem"):
+            r = subprocess.run(["git", "check-ignore", "-q", name], cwd=self.repo)
+            self.assertEqual(r.returncode, 0, f"{name} must be git-ignored")
+        r = subprocess.run(["git", "check-ignore", "-q", ".env.example"], cwd=self.repo)
+        self.assertNotEqual(r.returncode, 0, ".env.example is meant to be committable")
 
 
 if __name__ == "__main__":

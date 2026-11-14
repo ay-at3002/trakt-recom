@@ -164,6 +164,74 @@ class SearchTest(Base):
             engine.search("alpha")
 
 
+class SearchDetailTest(Base):
+    """D25: search results carry what the title detail dialog needs."""
+    def hit(self, tid=300, title="Brand New", **kw):
+        it = item(tid, title, genres=("drama", "crime"), subs=("Anime",), rating=8.04, votes=1234, **kw)
+        it.update(overview="o" * 400, tagline="A tagline", runtime=52,
+                  images={"poster": ["p.example/p.jpg"], "fanart": ["f.example/f.jpg"], "logo": ["l.example/l.png"]})
+        return it
+
+    def search(self, hits, q="brand"):
+        trakt.request = lambda *a, **k: hits
+        return engine.search(q)
+
+    def test_detail_fields_and_types(self):
+        engine._cache["shows"] = make_state()
+        r = self.search([{"type": "show", "show": self.hit()}])[0]
+        self.assertEqual((r["kind"], r["type"]), ("shows", "show"))
+        self.assertEqual(r["tags"], ["anime", "crime", "drama"])      # genres + subgenres, lowercased, sorted like the rows
+        self.assertEqual(r["genres"], ["crime", "drama"])
+        self.assertEqual((r["tagline"], r["runtime"], r["votes"], r["rating"]), ("A tagline", 52, 1234, 8.0))
+        self.assertEqual(len(r["overview"]), 240)
+        self.assertEqual((r["fanart"], r["logo"], r["poster"]), ("https://f.example/f.jpg", "https://l.example/l.png", "https://p.example/p.jpg"))
+        self.assertIsNone(r["feedback"])
+        self.assertIsInstance(r["fit"], int)
+        self.assertEqual(sum(r["breakdown"][k] for k in ("consensus", "taste", "source", "vibe", "feedback")), 100)
+        self.assertTrue(all(isinstance(r[k], list) for k in ("tags", "genres")))
+
+    def test_missing_optional_fields_become_safe_defaults(self):
+        engine._cache["shows"] = make_state()
+        bare = item(301, "Bare")
+        for k in ("overview", "tagline", "runtime", "images", "votes"):
+            bare.pop(k, None)
+        bare["genres"] = None
+        r = self.search([{"type": "show", "show": bare}], "bare")[0]
+        self.assertEqual((r["overview"], r["tagline"], r["runtime"], r["votes"], r["genres"], r["tags"]), ("", "", None, 0, [], []))
+        self.assertEqual((r["fanart"], r["logo"], r["poster"]), (None, None, None))
+
+    def test_feedback_is_reflected_per_kind(self):
+        engine._cache["shows"] = make_state()
+        feedback.record("shows", 300, "like", [], "Brand New")
+        feedback.record("shows", 301, "dislike", [], "Other")
+        feedback.record("movies", 302, "seen", [], "A Movie")
+        hits = [{"type": "show", "show": self.hit(300, "Brand New")}, {"type": "show", "show": self.hit(301, "Other")},
+                {"type": "show", "show": self.hit(302, "Not A Show")}]
+        res = {r["title"]: r for r in self.search(hits)}
+        self.assertEqual((res["Brand New"]["feedback"], res["Other"]["feedback"], res["Not A Show"]["feedback"]), ("like", "dislike", None))
+        self.assertTrue(res["Other"]["seen"])      # a dislike hides the title, as in the rows
+
+    def test_unknown_kinds_are_skipped_and_uncached_kinds_degrade_gracefully(self):
+        engine._cache["shows"] = make_state()      # movies deliberately not cached
+        hits = [{"type": "person", "person": {"name": "Ada"}}, {"type": "episode", "episode": self.hit(9, "Ep")},
+                {"type": "show"}, {"type": "movie", "movie": self.hit(400, "Some Movie")}]
+        res = self.search(hits)
+        self.assertEqual([r["title"] for r in res], ["Some Movie"])
+        r = res[0]
+        self.assertEqual((r["kind"], r["feedback"], r["fit"], r["seen"], r["breakdown"]), ("movies", None, None, None, None))
+        self.assertEqual(r["tags"], ["anime", "crime", "drama"])
+
+    def test_search_breakdown_equals_the_rows_breakdown_for_the_same_title(self):
+        engine._cache["shows"] = make_state()
+        pool = engine.recommend("shows", 365, include_pool=True)["pool"]
+        pick = next(p for p in pool if p["title"].startswith("Popular"))
+        src = next(i for i in engine._cache["shows"]["popular"] if i["ids"]["trakt"] == pick["id"])
+        r = self.search([{"type": "show", "show": src}], "popular")[0]
+        self.assertEqual(r["breakdown"], pick["breakdown"])
+        self.assertEqual(r["fit"], pick["score"])
+        self.assertEqual(r["tags"], pick["tags"])
+
+
 class EvaluateAndSyncTest(Base):
     def test_evaluate_with_a_large_history(self):
         shows, rows, seen = [], [], []

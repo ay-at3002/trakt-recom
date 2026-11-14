@@ -214,7 +214,9 @@ class ServerTest(unittest.TestCase):
                                          {"type": "show", "score": 8, "show": item(300, "Brand New")}]
         status, body = self.get_json("/api/search?q=seen&halflife=90")
         self.assertEqual(status, 200)
-        self.assertEqual(set(body["results"][0]), {"id", "type", "title", "year", "poster", "rating", "url", "seen", "fit"})
+        OLD = {"id", "type", "title", "year", "poster", "rating", "url", "seen", "fit"}   # app.js consumes these: never remove
+        DETAIL = {"kind", "overview", "tagline", "tags", "genres", "runtime", "votes", "fanart", "logo", "feedback", "breakdown"}
+        self.assertEqual(set(body["results"][0]), OLD | DETAIL)
         self.assertTrue(body["results"][0]["seen"])
 
     def test_search_honours_halflife_with_the_usual_clamping(self):
@@ -543,15 +545,37 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.post({"kind": "shows", "id": 1, "action": "clear"})[0].status, 200)     # clear at the cap
         self.assertEqual(self.post({"kind": "shows", "id": 4, "action": "like"})[0].status, 200)
 
-    def test_feedback_store_failures_are_500_not_400(self):
+    def test_feedback_store_failures_are_500_not_400_without_leaking_internals(self):
         feedback.FILE.write_text("{broken")
         with self.quiet():
             r, raw = self.post({"kind": "shows", "id": 1, "action": "like"})
-        self.assertEqual((r.status, json.loads(raw)), (500, {"error": "internal error"}))
+        body = json.loads(raw)
+        self.assertEqual(r.status, 500)
+        self.assertIn("feedback.json is unreadable", body["error"])
+        self.assertIn("Restore a backup", body["error"])
+        for leak in (self.tmp.name, "/Users", "Traceback", "line 1", "Expecting"):
+            self.assertNotIn(leak, raw.decode())
+        self.assertEqual(feedback.FILE.read_text(), "{broken", "a corrupt file is never overwritten")
         feedback.FILE.unlink()
-        self.patch(feedback, "write_private", lambda *a: (_ for _ in ()).throw(OSError("disk full")))
+        self.patch(feedback, "write_private", lambda *a: (_ for _ in ()).throw(OSError(28, "No space left on device", str(feedback.FILE))))
         with self.quiet():
+            r, raw = self.post({"kind": "shows", "id": 1, "action": "like"})
+        self.assertEqual((r.status, json.loads(raw)), (500, {"error": "internal error"}))
+        self.assertNotIn(self.tmp.name, raw.decode())
+
+    def test_reads_survive_a_corrupt_feedback_file_while_writes_fail_loudly(self):
+        feedback.FILE.write_text("{broken")
+        with self.quiet():
+            for path in ("/api/recs", "/api/insights", "/api/search?q=abc"):
+                if path.startswith("/api/search"):
+                    trakt.request = lambda *a, **k: []
+                status, body = self.get_json(path)
+                self.assertEqual(status, 200, path)
+            _, recs = self.get_json("/api/recs")
+            self.assertIn("feedback_error", recs["metrics"])
+            self.assertIn("not valid JSON", recs["metrics"]["feedback_error"])
             self.assertEqual(self.post({"kind": "shows", "id": 1, "action": "like"})[0].status, 500)
+        self.assertEqual(feedback.FILE.read_text(), "{broken")
 
     def test_unknown_post_path_is_404(self):
         self.assertEqual(self.req("POST", "/api/other", b"{}", {"Origin": server.ORIGIN})[0].status, 404)

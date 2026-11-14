@@ -1,45 +1,77 @@
 #!/bin/sh
-# Run Recom: bin/recom start | stop | status | logs | backup
+# Run Recom: bin/recom start | stop | status | logs [-n N] | backup
 set -eu
 cd "$(dirname "$0")/.."
 ROOT="$(pwd -P)"
+umask 077                       # pid file, log and backups are private
 mkdir -p .run
 PID=.run/recom.pid; LOG=.run/recom.log
 PORT=5173
-alive() { [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null; }
+LOG_MAX=5242880                 # rotate the log on start above 5 MB
+
+# alive: the pid file points at a running process that really is THIS repo's server. A stale pid file (crash,
+# reboot, pid reused by an unrelated process) is deleted, and nothing is ever signalled in that case.
+alive() {
+  [ -f "$PID" ] || return 1
+  pid="$(cat "$PID" 2>/dev/null || true)"
+  case "$pid" in ''|*[!0-9]*) echo "stale pid file (not a pid): removed" >&2; rm -f "$PID"; return 1 ;; esac
+  cmd="$(ps -p "$pid" -o command= 2>/dev/null || true)"
+  case "$cmd" in
+    *"$ROOT/server.py"*) return 0 ;;
+    *) echo "stale pid file (pid $pid is not Recom's server): removed, nothing was signalled" >&2; rm -f "$PID"; return 1 ;;
+  esac
+}
+port_open() { python3 -B -c 'import socket,sys; socket.create_connection(("localhost", int(sys.argv[1])), 1).close()' "$PORT" 2>/dev/null; }
 
 case "${1:-start}" in
   start)
     alive && { echo "already running (pid $(cat "$PID"))"; exit 0; }
     [ -f .env ] || { echo "missing .env (see docs/product/OPERATIONS.md section 2)"; exit 1; }
     lsof -nP -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1 && { echo "port $PORT in use (lsof -nP -iTCP:$PORT -sTCP:LISTEN)"; exit 1; }
-    nohup python3 -B server.py >>"$LOG" 2>&1 &
+    if [ -f "$LOG" ] && [ "$(wc -c <"$LOG")" -gt "$LOG_MAX" ]; then mv -f "$LOG" "$LOG.1"; fi
+    : >>"$LOG"
+    nohup python3 -B "$ROOT/server.py" >>"$LOG" 2>&1 &
     echo $! >"$PID"
-    sleep 1
-    if alive; then echo "Recom $(cat VERSION) at http://localhost:$PORT (log: $LOG)"; else echo "failed to start, see $LOG"; rm -f "$PID"; exit 1; fi ;;
+    i=0
+    while [ $i -lt 40 ]; do                       # up to 20 s for the port to answer
+      kill -0 "$(cat "$PID")" 2>/dev/null || break
+      port_open && break
+      i=$((i + 1)); sleep 0.5
+    done
+    if alive && port_open; then echo "Recom $(cat VERSION) at http://localhost:$PORT (log: $LOG)"
+    else echo "failed to start, see $LOG"; rm -f "$PID"; exit 1; fi ;;
   stop)
-    if alive; then kill "$(cat "$PID")"; echo stopped; else echo "not running"; fi
+    if alive; then
+      pid="$(cat "$PID")"
+      kill "$pid"
+      i=0
+      while kill -0 "$pid" 2>/dev/null && [ $i -lt 25 ]; do i=$((i + 1)); sleep 0.2; done   # wait up to 5 s, so stop && start does not race
+      if kill -0 "$pid" 2>/dev/null; then echo "pid $pid did not exit within 5 s; pid file kept"; exit 1; fi
+      echo stopped
+    else
+      echo "not running"
+    fi
     rm -f "$PID" ;;
   status)
     if alive; then echo "running pid $(cat "$PID"), version $(cat VERSION)"; else echo "not running"; fi ;;
   logs)
     [ -f "$LOG" ] || { echo "no log yet ($LOG)"; exit 0; }
-    tail -n 100 -f "$LOG" ;;
+    if [ "${2:-}" = "-n" ]; then tail -n "${3:-100}" "$LOG"; else tail -n 100 -f "$LOG"; fi ;;
   backup)
     # feedback.json is the only data that cannot be rebuilt. Backups live outside the repo, mode 0600, last 5 kept.
     DEST="${RECOM_BACKUP_DIR:-$HOME/Backups/recom}"
     [ -f feedback.json ] || { echo "no feedback.json yet, nothing to back up"; exit 0; }
-    umask 077
     mkdir -p "$DEST"
     REAL="$(cd "$DEST" && pwd -P)"
     case "$REAL/" in "$ROOT"/*) echo "refusing: backup dir $REAL is inside the repo"; exit 1 ;; esac
-    python3 -B -c 'import json,sys; json.load(open("feedback.json"))' 2>/dev/null \
-      || { echo "feedback.json is not valid JSON; not backing up a corrupt file (restore an older backup instead)"; exit 1; }
+    # same validation the server applies, so a file the server would refuse never rotates out a good backup
+    python3 -B -c 'import sys; sys.path.insert(0, "."); import feedback; feedback._load()' 2>/dev/null \
+      || { echo "feedback.json is not loadable by Recom (corrupt, malformed or newer); not backing it up. Restore an older backup instead."; exit 1; }
     OUT="$REAL/feedback-$(date +%Y%m%d-%H%M%S)-$$.json"  # pid keeps two backups in one second apart
     cp feedback.json "$OUT"
     chmod 600 "$OUT"
-    ls -1t "$REAL"/feedback-*.json | tail -n +6 | while read -r old; do rm -f "$old"; done
+    ls -1t "$REAL"/feedback-*.json | tail -n +6 | while read -r old; do rm -f "$old"; done   # assumes no spaces in the backup dir path
     echo "backed up to $OUT" ;;
   *)
-    echo "usage: bin/recom start|stop|status|logs|backup"; exit 2 ;;
+    echo "usage: bin/recom start|stop|status|logs [-n N]|backup"; exit 2 ;;
 esac
