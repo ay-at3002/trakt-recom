@@ -25,6 +25,8 @@ function app() {
     memoryIdx: stored("memoryIdx", 2),
     memoryLabels: MEMORY_LABELS,
     rows: [], profile: null, chipsAvail: [], hidden: [], insights: null, profileUrl: "",
+    degradedMsg: "", loadStatus: "",
+    detail: null, titleMsg: "",   // title detail dialog: { it, kind }
     degraded: false,      // a script failed to load: show a banner and mount rows without lazy loading
     loading: false, slow: false, loadingInsights: false, error: "", toast: null, dlgErr: "", dlgMsg: "",
     sq: "", sRes: [], sResQ: "", sError: false, sOpen: false, sIdx: -1, sLoading: false,
@@ -35,6 +37,13 @@ function app() {
     isMac: /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent),
     get searchKey() { return this.isMac ? "⌘K" : "Ctrl K"; },
     get searchKeyAria() { return this.isMac ? "Meta+K" : "Control+K"; },
+
+    // The first-sync promise is only true before any data has arrived.
+    get loadingCopy() {
+      return !this.profile && !Object.keys(this.cache).length
+        ? "Syncing your Trakt history. The first sync can take up to about 20 seconds; after that it stays fast."
+        : "Loading recommendations…";
+    },
 
     get hero() { return this.rows.length && this.rows[0].items.length ? this.rows[0].items[0] : null; },
     // The first row's lead title is shown in the hero while it is expanded, so the carousel starts after it.
@@ -48,7 +57,9 @@ function app() {
     async init() {
       if (this._inited) return;   // Alpine calls init() itself; never register listeners twice
       this._inited = true;
-      this.degraded = window.__recomDirectives !== true || typeof Charts === "undefined";
+      const noRows = window.__recomDirectives !== true, noCharts = typeof Charts === "undefined";
+      this.degraded = noRows || noCharts;
+      this.degradedMsg = [noRows && "Rows load without the lazy loader, so the page may feel slow.", noCharts && "Charts are unavailable."].filter(Boolean).join(" ");
       // Returning to the tab after watching something: re-check Trakt so seen titles disappear.
       document.addEventListener("visibilitychange", () => {
         if (this.auth && !document.hidden && Date.now() - this.lastLoad > 30000) this.load({ fresh: true });
@@ -188,6 +199,7 @@ function app() {
       this.error = "";
       if (!quiet) {
         this.loading = true;
+        if (!this.rows.length) this.loadStatus = this.loadingCopy;
         clearTimeout(this.slowTimer);
         this.slowTimer = setTimeout(() => { if (ctrl === this.ctrl) this.slow = true; }, 300);   // dim only if it drags
       }
@@ -201,7 +213,9 @@ function app() {
         const res = await r.json();
         if (!r.ok) throw new Error(res.error || "Request failed");
         this.cache[kind] = res;
+        const wasEmpty = !this.rows.length;
         if (kind === this.kind) this.apply(res);
+        if (wasEmpty && !quiet && this.rows.length) this.loadStatus = "Recommendations loaded";
         this.lastLoad = Date.now();
       } catch (e) {
         if (e.name !== "AbortError") this.error = `Couldn't load recommendations: ${e.message}. Check your connection and try again.`;
@@ -258,14 +272,73 @@ function app() {
       this.openResult(this.sRes[this.sIdx]);
     },
     openResult(r) {
-      if (r) { window.open(r.url, "_blank", "noopener"); this.sOpen = false; }
+      if (!r) return;
+      this.sOpen = false;
+      this.openTitle(r, r.kind || (r.type === "movie" ? "movies" : "shows"), this.$refs.search);
+    },
+
+    // ---- title detail dialog ----
+    // Plain clicks open the in-app view; modified clicks keep the link's normal behaviour (new tab).
+    go(ev, it, kind) {
+      if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button) return;
+      ev.preventDefault();
+      this.openTitle(it, kind || this.kind, ev.currentTarget);
+    },
+    openTitle(it, kind, opener) {
+      this.detail = { it, kind: kind || this.kind }; this.titleMsg = "";
+      // where focus should land if the opener is gone when the dialog closes
+      const tile = opener && opener.closest ? opener.closest(".tile") : null;
+      this._origin = opener === this.$refs.search ? "search" : tile ? "tile" : opener && opener.closest && opener.closest(".hero-actions, .hero-poster, .hero-logo-box") ? "hero" : "";
+      this._tile = tile;
+      if (document.body) document.body.style.overflow = "hidden";   // lock page scroll behind the modal
+      this.$nextTick(() => this.openDlg(this.$refs.titleDlg, opener));
+    },
+    titleClosed() {
+      if (document.body) document.body.style.overflow = "";
+      const lost = () => { const a = document.activeElement; return !a || a === document.body || a === document.documentElement; };
+      const usable = (el) => el && el.isConnected && !el.disabled && !el.closest("[inert]") && el.getClientRects().length > 0;
+      if (lost()) {   // the opener may be gone (dropdown option) or never focused (Safari links): walk the fallbacks
+        const hero = () => document.querySelector(".hero-actions .btn");
+        const order = [this._opener, ...(this._origin === "search" ? [this.$refs.search] : this._origin === "tile" ? [this._tile && this._tile.querySelector(".t-title a")] : this._origin === "hero" ? [hero()] : [])];
+        const target = order.find(usable);
+        if (target) target.focus();
+      }
+      if (lost()) { const m = document.getElementById("main"); if (m) { m.tabIndex = -1; m.focus(); } }
+      this.detail = null; this.sOpen = false;   // returning focus to the search box must not reopen its list
+    },
+    async titleReact(action) {
+      const d = this.detail;
+      if (!d) return;
+      if (action !== "like") this.closeDlg(this.$refs.titleDlg);   // the tile is gone after a hide: close first so focus lands sensibly
+      await this.react(d.it, action, d.kind);
+      if (action === "like") this.titleMsg = d.it.feedback === "like" ? `Liked: ${d.it.title}` : `Like removed: ${d.it.title}`;
+    },
+    async copyLink(it) {
+      let ok = false;
+      try { await navigator.clipboard.writeText(it.url); ok = true; }
+      catch {
+        try {   // legacy fallback
+          const t = document.createElement("textarea");
+          t.value = it.url; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
+          document.body.appendChild(t); t.select(); ok = document.execCommand("copy"); t.remove();
+        } catch { ok = false; }
+      }
+      this.titleMsg = ok ? "Link copied" : "Couldn't copy the link. Use Open on Trakt and copy it from the address bar.";
+      this.say(this.titleMsg);
+    },
+    typeLabel(d) { return (d.it.type || (d.kind === "movies" ? "movie" : "show")) === "movie" ? "Movie" : "Show"; },
+    fitValue(it) { return it.score ?? it.fit ?? null; },
+    votesText(it) { return it.votes ? ` (${Number(it.votes).toLocaleString()} votes)` : ""; },
+    titleChips(it) {
+      const seen = new Set();
+      return [...(it.genres || []), ...(it.tags || [])].filter(t => { const k = String(t).toLowerCase(); return !seen.has(k) && seen.add(k); }).slice(0, 12);
     },
 
     // ---- feedback ----
     async send(it, action, kind = this.kind) {
       const r = await fetch("/api/feedback", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind, id: it.id, action, tags: it.tags, title: it.title }),
+        body: JSON.stringify({ kind, id: it.id, action, tags: it.tags || [], title: it.title }),
       });
       if (!r.ok) throw new Error("Couldn't save feedback");
     },
@@ -274,31 +347,34 @@ function app() {
       this.rows.forEach(row => { row.items = row.items.filter(x => x.id !== id); });
     },
 
-    async react(it, action) {
-      const kind = this.kind;   // undo must act on this kind even if the user switches tabs meanwhile
+    // kind: the item's own kind (a search result can belong to the other kind than the page shows)
+    async react(it, action, kind = this.kind) {
+      const here = kind === this.kind;
       const previous = it.feedback;
       const hides = action !== "like";
       const next = action === "like" && previous === "like" ? "clear" : action;
-      const snapshot = this.rows.map(row => ({ ...row, items: [...row.items] }));
-      const hiddenBefore = [...this.hidden];
-      if (this.ctrl) this.ctrl.abort();   // an in-flight load predates this feedback and would overwrite it
+      const snapshot = here ? this.rows.map(row => ({ ...row, items: [...row.items] })) : null;
+      const hiddenBefore = here ? [...this.hidden] : null;
+      if (here && this.ctrl) this.ctrl.abort();   // an in-flight load predates this feedback and would overwrite it
       // keyboard users: remember where focus was so it can move to the neighbouring tile after a hide
-      const tile = hides && document.activeElement ? document.activeElement.closest(".tile") : null;
+      const tile = here && hides && document.activeElement ? document.activeElement.closest(".tile") : null;
       const next$ = tile && (tile.nextElementSibling || tile.previousElementSibling);
       const track = tile && tile.closest(".track");
       // optimistic UI: change the card now, rescore in the background
       if (hides) {
-        this.removeEverywhere(it.id); this.hidden.unshift({ id: it.id, title: it.title, action, kind });
+        const entry = { id: it.id, title: it.title, action, kind };
+        if (here) { this.removeEverywhere(it.id); this.hidden.unshift(entry); }
         const c = this.cache[kind];   // keep the per-kind cache honest, or switching back would flash the title
-        if (c) { c.rows.forEach(r => { r.items = r.items.filter(x => x.id !== it.id); }); c.hidden = [{ id: it.id, title: it.title, action, kind }, ...c.hidden]; }
+        if (c) { c.rows.forEach(r => { r.items = r.items.filter(x => x.id !== it.id); }); if (!c.hidden.some(h => h.id === it.id)) c.hidden = [entry, ...c.hidden]; }
         if (tile) this.$nextTick(() => (next$ && next$.isConnected ? next$.querySelector(".ov-actions button") : track)?.focus());
       }
       else it.feedback = next === "clear" ? null : "like";
       try {
         await this.send(it, next, kind);
       } catch (e) {
-        this.rows = snapshot; this.hidden = hiddenBefore; it.feedback = previous;
-        this.load({ quiet: true });
+        it.feedback = previous;
+        if (here && kind === this.kind) { this.rows = snapshot; this.hidden = hiddenBefore; this.load({ quiet: true }); }
+        else delete this.cache[kind];
         return this.say(`${e.message}. Try again.`);
       }
       const label = { like: "Liked", dislike: "Hidden", seen: "Marked as seen", clear: "Like removed" }[next];
@@ -348,23 +424,28 @@ function app() {
     breakdown(it) {
       const b = it && it.breakdown;
       if (!b || typeof b !== "object") return [];
-      return PARTS.map(([key, label]) => {
-        const v = b[key], obj = v && typeof v === "object";
-        return { key, label, pct: Math.round(Number(obj ? (v.share ?? v.pct ?? v.value) : v)), note: obj && v.label ? v.label : "" };
-      }).filter(p => Number.isFinite(p.pct) && p.pct > 0);
+      const labels = b.labels || {};
+      const neutral = (p) => (p.key === "feedback" && (p.note === "Your likes and dislikes" || p.note.startsWith("No "))) || (p.key === "vibe" && p.note.startsWith("No "));
+      return PARTS.map(([key, label]) => ({ key, label, pct: Math.round(Number(b[key])), note: labels[key] || "" }))
+        .filter(p => Number.isFinite(p.pct) && p.pct > 0 && !neutral(p));   // zero and neutral parts say nothing
     },
     breakdownText(it) {
       return this.breakdown(it).sort((a, b) => b.pct - a.pct).slice(0, 2).map(p => `${p.label} ${p.pct}%`).join(", ");
     },
     ringLabel(it) {
-      const t = this.breakdownText(it);
-      return `${it.score}% match (crowd + taste)` + (t ? `: mostly ${t}` : "");
+      const rows = this.breakdown(it).sort((a, b) => b.pct - a.pct);
+      if (!rows.length) return `${it.score}% match (crowd + taste)`;
+      const top = rows.slice(0, 2).map(p => `${p.label} ${p.pct}%`).join(", ");
+      return `${it.score}% match (crowd + taste): ${rows[0].pct > 50 ? "mostly" : "largest parts"} ${top}`;
     },
 
     // ---- dialogs (fall back to the open attribute where <dialog> is unsupported) ----
-    openDlg(dlg) {
-      this._opener = document.activeElement;
-      if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+    openDlg(dlg, opener) {
+      this._opener = opener || document.activeElement;
+      if (typeof dlg.showModal === "function") { dlg.showModal(); return; }
+      dlg.setAttribute("open", "");   // legacy fallback: no focus trap, but Escape and initial focus work
+      dlg.querySelector("button, a")?.focus();
+      if (!dlg._esc) { dlg._esc = true; dlg.addEventListener("keydown", (e) => { if (e.key === "Escape") this.closeDlg(dlg); }); }
     },
     closeDlg(dlg) {
       if (typeof dlg.close === "function") dlg.close(); else { dlg.removeAttribute("open"); this._opener?.focus(); }

@@ -33,7 +33,14 @@
 <script defer src="/static/app.js"></script>
 <script defer src="/static/alpine.min.js" integrity="sha384-l8f0VcPi/M1iHPv8egOnY/15TDwqgbOR1anMIJWvU6nLRgZVLTLSaNqi/TOoT5Fh"></script>
 </head>
-<body x-data="app()" x-cloak>
+<body>
+<!-- Static failure notices live outside the x-cloak, Alpine-controlled area, so they work when scripts do not. -->
+<noscript><div class="boot-fail" role="alert"><b>Recom needs JavaScript.</b> Turn it on and reload the page.</div></noscript>
+<div class="boot-fail" role="alert" style="display:none">
+  <span><b>Recom did not start.</b> Part of the page did not load. Reload to fix it.</span>
+  <button class="btn sm" type="button" id="boot-reload">Reload</button>
+</div>
+<div x-data="app()" x-cloak>
 <a class="skip" href="#main">Skip to content</a>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -87,7 +94,7 @@
         <li class="sstate" role="presentation" aria-hidden="true" x-show="sLoading && !sRes.length">Searching Trakt…</li>
         <template x-for="(r, i) in sRes" :key="r.type + r.id">
           <li role="option" :id="'sr-' + i" :aria-selected="i === sIdx" :class="{active: i === sIdx}" @mouseenter="sIdx = i">
-            <div class="sitem" @click="openResult(r)">
+            <div class="sitem" @mousedown.prevent @click="sIdx = i; openResult(r)">
               <span class="sthumb"><img x-show="r.poster" :src="r.poster" alt="" width="40" height="60" loading="lazy" decoding="async"></span>
               <span class="sbody">
                 <b class="stitle" x-text="r.title"></b>
@@ -121,7 +128,7 @@
 
   <div class="alert" role="alert" x-show="degraded">
     <svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>
-    <span><b class="alert-title">Part of the page did not load.</b> Reload to fix it.</span>
+    <span><b class="alert-title">Part of the page did not load.</b> <span x-text="degradedMsg"></span> Reload to fix it.</span>
     <button class="btn sm" @click="location.reload()">Reload</button>
   </div>
 
@@ -159,7 +166,7 @@
               <template x-if="hero">
                 <div class="hero-inner">
                   <div class="hero-copy">
-                    <div class="hero-logo-box" x-show="hero.logo"><img class="hero-logo" :src="hero.logo" alt="" aria-hidden="true" fetchpriority="high" loading="eager"></div>
+                    <div class="hero-logo-box" x-show="hero.logo" @click="go($event, hero)"><img class="hero-logo" :src="hero.logo" alt="" aria-hidden="true" fetchpriority="high" loading="eager"></div>
                     <h1 class="hero-title" :class="{'sr-only': hero.logo}" x-text="hero.title"></h1>
                     <p class="hero-meta">
                       <span class="pill match">Match (crowd + taste): <b x-text="hero.score"></b>%</span>
@@ -170,19 +177,20 @@
                     <p class="hero-tags"><template x-for="t in hero.tags.slice(0, 4)" :key="t"><span class="pill" x-text="t"></span></template></p>
                     <ul class="hero-why"><template x-for="w in hero.why.slice(0, 3)" :key="w"><li x-text="w"></li></template></ul>
                     <div class="breakdown" x-show="breakdown(hero).length > 0">
-                      <h3 class="breakdown-title">What this match is made of</h3>
+                      <h2 class="breakdown-title">What this match is made of</h2>
                       <div class="breakdown-bar" aria-hidden="true"><template x-for="p in breakdown(hero)" :key="p.key"><i :class="'seg-' + p.key" :style="`width:${p.pct}%`" :title="`${p.label} ${p.pct}%`"></i></template></div>
-                      <ul class="breakdown-list"><template x-for="p in breakdown(hero)" :key="p.key"><li class="breakdown-row"><i class="swatch" :class="'seg-' + p.key" aria-hidden="true"></i><span x-text="p.label"></span><b x-text="p.pct + '%'"></b></li></template></ul>
+                      <ul class="breakdown-list"><template x-for="p in breakdown(hero)" :key="p.key"><li class="breakdown-row"><i class="swatch" :class="'seg-' + p.key" aria-hidden="true"></i><span x-text="p.label"></span><small class="breakdown-note muted" x-show="p.note" x-text="p.note" :title="p.note"></small><b x-text="p.pct + '%'"></b></li></template></ul>
                     </div>
                     <p class="hero-overview" x-text="hero.overview"></p>
                     <div class="hero-actions">
-                      <a class="btn primary lg" :href="hero.url" target="_blank" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Open on Trakt</a>
+                      <button class="btn primary lg" @click="openTitle(hero, kind, $el)"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Details</button>
+                      <a class="btn glass" :href="hero.url" target="_blank" rel="noopener">Open on Trakt</a>
                       <button class="btn glass" :class="{on: hero.feedback==='like'}" :aria-pressed="hero.feedback==='like'" @click="react(hero,'like')"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg>Like</button>
                       <button class="btn glass" @click="react(hero,'dislike')"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>Not for me</button>
                       <button class="btn glass" @click="react(hero,'seen')"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Already seen</button>
                     </div>
                   </div>
-                  <a class="hero-poster" :href="hero.url" target="_blank" rel="noopener" :aria-label="`Open ${hero.title} on Trakt`">
+                  <a class="hero-poster" :href="hero.url" target="_blank" rel="noopener" :aria-label="`Details for ${hero.title}`" @click="go($event, hero)">
                     <img x-show="hero.poster" :src="hero.poster" alt="" width="220" height="330" decoding="async" fetchpriority="high" loading="eager" @error="hero.poster = null">
                   </a>
                 </div>
@@ -245,12 +253,13 @@
       </section>
 
       <!-- skeleton -->
+      <p class="sr-only" role="status" x-text="loadStatus"></p>
       <section x-show="loading && !rows.length" aria-busy="true" aria-label="Loading">
         <template x-for="n in 3" :key="n">
           <div class="row"><div class="row-head"><div class="skel-line"></div></div>
             <div class="track"><template x-for="m in 8" :key="m"><div class="tile skel"><div class="poster-wrap"></div></div></template></div></div>
         </template>
-        <p class="muted small">Syncing your Trakt history. The first sync can take up to about 20 seconds; after that it stays fast.</p>
+        <p class="muted small" aria-hidden="true" x-text="loadingCopy"></p>
       </section>
 
       <!-- strategy rows -->
@@ -278,7 +287,7 @@
                   <template x-for="(it, i) in (live ? visibleItems(row) : [])" :key="it.id">
                     <article class="tile" :aria-labelledby="'t-' + row.id + '-' + it.id" :class="{liked: it.feedback==='like'}" :style="`--i:${Math.min(i, 10)}`" x-init="$el.classList.add('enter')" @animationend.self="$el.classList.remove('enter')">
                       <div class="poster-wrap">
-                        <a class="poster" :href="it.url" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true" :title="it.overview">
+                        <a class="poster" :href="it.url" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true" :title="it.overview" @click="go($event, it)">
                           <img x-show="it.poster" :src="it.poster" :alt="`${it.title} poster`" width="160" height="240" loading="lazy" decoding="async" :fetchpriority="i < 6 ? null : 'low'" x-init="$el.complete && $el.classList.add('loaded')" @load="$el.classList.add('loaded')" @error="it.poster = null">
                           <span class="noposter" x-show="!it.poster" x-text="it.title.slice(0,1)"></span>
                         </a>
@@ -293,7 +302,7 @@
                           </div>
                         </div>
                       </div>
-                      <h3 class="t-title" :id="'t-' + row.id + '-' + it.id"><a :href="it.url" target="_blank" rel="noopener" x-text="it.title"></a></h3>
+                      <h3 class="t-title" :id="'t-' + row.id + '-' + it.id"><a :href="it.url" target="_blank" rel="noopener" @click="go($event, it)" x-text="it.title"></a></h3>
                       <p class="t-meta"><span x-text="it.year"></span><span class="rate"><svg class="ic xs" aria-hidden="true"><use href="#i-star"/></svg><span class="sr-only">Rating </span><span x-text="it.rating"></span></span></p>
                       <p class="t-why" x-text="it.why[0] || ''"></p>
                     </article>
@@ -497,12 +506,55 @@
   <form method="dialog"><button class="btn" @click.prevent="closeDlg($refs.hiddenDlg)">Close</button></form>
 </dialog>
 
+<dialog x-ref="titleDlg" class="dlg title-dlg" :aria-label="detail ? detail.it.title : 'Title details'" @close="titleClosed()" @click="if ($event.target === $el) closeDlg($el)">
+  <template x-if="detail">
+    <div class="title-view">
+      <button type="button" class="btn ghost icon sm title-close" aria-label="Close title details" @click="closeDlg($refs.titleDlg)"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+      <div class="title-hero" x-show="detail.it.fanart"><img class="title-fanart" :src="detail.it.fanart" alt="" decoding="async" @error="detail.it.fanart = null"></div>
+      <div class="title-body">
+        <img class="title-poster" x-show="detail.it.poster" :src="detail.it.poster" alt="" width="160" height="240" decoding="async" @error="detail.it.poster = null">
+        <div class="title-main">
+          <h2 class="title-name" x-text="detail.it.title"></h2>
+          <p class="title-tagline muted" x-show="detail.it.tagline" x-text="detail.it.tagline"></p>
+          <p class="title-meta">
+            <span class="badge" x-text="typeLabel(detail)"></span>
+            <span x-show="detail.it.year" x-text="detail.it.year"></span>
+            <span x-show="detail.it.runtime" x-text="detail.it.runtime + ' min'"></span>
+            <span class="rate" x-show="detail.it.rating"><svg class="ic sm" aria-hidden="true"><use href="#i-star"/></svg><span class="sr-only">Community rating </span><b x-text="detail.it.rating"></b><span class="muted" x-text="votesText(detail.it)"></span></span>
+          </p>
+          <p class="title-chips" x-show="titleChips(detail.it).length > 0"><template x-for="t in titleChips(detail.it)" :key="t"><span class="pill" x-text="t"></span></template></p>
+          <p class="title-overview" x-show="detail.it.overview" x-text="detail.it.overview"></p>
+          <p class="title-fit" x-show="detail.it.seen !== true && fitValue(detail.it) != null">Match (crowd + taste): <b x-text="fitValue(detail.it)"></b>%</p>
+          <div class="breakdown" x-show="breakdown(detail.it).length > 0">
+            <h3 class="breakdown-title">What this match is made of</h3>
+            <div class="breakdown-bar" aria-hidden="true"><template x-for="p in breakdown(detail.it)" :key="p.key"><i :class="'seg-' + p.key" :style="`width:${p.pct}%`" :title="`${p.label} ${p.pct}%`"></i></template></div>
+            <ul class="breakdown-list"><template x-for="p in breakdown(detail.it)" :key="p.key"><li class="breakdown-row"><i class="swatch" :class="'seg-' + p.key" aria-hidden="true"></i><span x-text="p.label"></span><small class="breakdown-note muted" x-show="p.note" x-text="p.note" :title="p.note"></small><b x-text="p.pct + '%'"></b></li></template></ul>
+          </div>
+          <p class="title-seen" x-show="detail.it.seen === true"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>You have watched this</p>
+          <div class="title-actions">
+            <template x-if="detail.it.seen !== true">
+              <span class="title-feedback">
+                <button class="btn" :class="{on: detail.it.feedback === 'like'}" :aria-pressed="detail.it.feedback === 'like'" @click="titleReact('like')"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg>Like</button>
+                <button class="btn" @click="titleReact('dislike')"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>Not for me</button>
+                <button class="btn" @click="titleReact('seen')"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Already seen</button>
+              </span>
+            </template>
+            <a class="btn primary" :href="detail.it.url" target="_blank" rel="noopener">Open on Trakt</a>
+            <button class="btn ghost" @click="copyLink(detail.it)">Copy link</button>
+          </div>
+          <p class="title-note" role="status" aria-live="polite" x-show="titleMsg" x-text="titleMsg"></p>
+        </div>
+      </div>
+    </div>
+  </template>
+</dialog>
+
 <footer class="site-foot"><button class="btn ghost sm" @click="openDlg($refs.aboutDlg)">About</button></footer>
 <dialog x-ref="aboutDlg" class="dlg about-dlg" aria-labelledby="about-title">
   <h2 id="about-title">About Recom</h2>
   <p>Recom uses Trakt but is not endorsed or certified by Trakt.</p>
   <p>Posters and artwork come from Trakt and its sources.</p>
-  <p><a class="link" href="/static/notices.txt" target="_blank" rel="noopener">Third-party notices</a> · <a class="link" href="https://trakt.tv" target="_blank" rel="noopener">trakt.tv</a></p>
+  <p><a class="link dlg-link" href="/static/notices.txt" target="_blank" rel="noopener">Third-party notices</a> · <a class="link dlg-link" href="https://trakt.tv" target="_blank" rel="noopener">trakt.tv</a></p>
   <form method="dialog"><button class="btn" @click.prevent="closeDlg($refs.aboutDlg)">Close</button></form>
 </dialog>
 
@@ -514,5 +566,17 @@
   <button x-show="Boolean(toast && toast.undo)" @click="toast.undo()">Undo</button>
 </div>
 
+</div>
+<script>
+  /* If Alpine or app.js never came up (or directives.js is missing), reveal the static banner. */
+  window.addEventListener("load", function () {
+    setTimeout(function () {
+      if (window.Alpine && typeof window.app === "function" && window.__recomDirectives === true) return;
+      var b = document.querySelector(".boot-fail[style]"), r = document.getElementById("boot-reload");
+      if (r) r.addEventListener("click", function () { location.reload(); });
+      if (b) b.style.display = "flex";
+    }, 4000);
+  });
+</script>
 </body>
 </html>
