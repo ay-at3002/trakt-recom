@@ -19,6 +19,8 @@ First tracked version: everything that exists today, summarised. Pre-release; `1
 - Like, dislike and already-seen feedback stored locally in `feedback.json` (never written to Trakt), with undo, a hidden-titles
   list and a 5000-entry cap per kind (HTTP 409 beyond it).
 - Header title search with `seen` and `fit` that use the same scorer as the rows and the selected memory.
+  Results also carry the detail-dialog fields (`kind`, `overview`, `tagline`, `tags`, `genres`, `runtime`, `votes`, `fanart`,
+  `logo`, `feedback`, `breakdown`).
 - Insights dashboard: taste radar, rating histogram, decades, languages, activity, crowd comparison, recommendation health,
   holdout quality and data freshness.
 - Runtime seen-title leak guard: every response is re-checked against watched, rated, hidden and Trakt-hidden identities;
@@ -30,6 +32,15 @@ First tracked version: everything that exists today, summarised. Pre-release; `1
   secrets guard). `VERSION` file; the Trakt User-Agent now reads it.
 
 ### Changed
+- Breakdown honesty: a title pulled down by feedback reports feedback share 0 and a plain label ("Close to something you hid:
+  lowers the match"); shares sum to 100 over the positive terms.
+- A corrupt or newer `feedback.json` no longer takes reads down: recommendations, search and insights continue without
+  feedback and report `metrics.feedback_error`; writes still fail loudly and the file is never overwritten. Entries are
+  validated on load.
+- `bin/recom stop`, `status` and `start` verify that the pid belongs to this repo's server before trusting or signalling it,
+  stop waits for exit, start waits for the port, the log rotates at 5 MB and is private; `backup` validates with the
+  server's own loader. `bin/check` gained `py|js|secrets|install-hook` modes, a broader secrets guard and fails on an empty
+  JS test glob. `.gitignore` covers `.run/`, `*.tmp`, `*.bak`, `.env.*`, `*.pem`, `tokens*.json`.
 - Tiered, event-driven sync: Trakt's activity watermark is polled every 60 s and only stale tiers are refetched. A failed tier
   keeps the previous data, and the refresher backs off up to 10 minutes.
 - Cache, token and feedback files are written atomically with mode 0600; the cache directory is 0700.
