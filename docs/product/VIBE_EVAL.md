@@ -10,14 +10,14 @@ lexicon entries that a human reviews (conditional go). Laya stays optional, off 
 
 Why: on the 12 terms the lexicon cannot resolve, Laya picks the right genre family 7 times (58%, chance is 10%) but it
 only answers with one of 10 coarse families, never with specific tags; it is confidently wrong on typos ("thrillar" ->
-fantasy at 0.71); it costs 5 s to start and about 3 GB of memory; and the server must stay stdlib-only. Three of the 12
+fantasy at 0.71); it costs 5 to 10 s to start and 1.6 to 3 GB of memory; and the server must stay stdlib-only. Three of the 12
 unresolved terms are typos that `difflib` fixes in the stdlib, and most of the others are words a human adds to the lexicon in a
 minute.
 
 ## Method
 
 `tests/data/vibe_eval.json`: 42 hand-written terms with the Trakt tags a good answer should include (generic labels, no
-watch history or ratings) and the catalogue's 267-tag vocabulary (names only), so the evaluation needs no `cache/`.
+watch history or ratings) and the catalogue's 267-tag vocabulary (names only; the file holds generic tag names, nothing from any watch history), so the evaluation needs no `cache/`.
 Kinds: 10 moods, 6 phrases, 6 multi-vibes ("scary, funny"), 3 plurals, 3 typos, 14 terms outside or at the edge of the
 lexicon. `bin/vibe-eval` runs `vibes.resolve_all` and compares what the UI shows (`vibes.summary`: top 6 tags per vibe)
 with the labels. Recall = labelled tags shown / labelled tags. Precision = labelled tags shown / tags shown; it is low by
@@ -79,9 +79,9 @@ Cost:
 
 | | mps | cpu |
 |---|---|---|
-| cold start (import + load + first call) | about 5.5 s (10 s on the first call of a fresh process) | about 4.7 s |
+| cold start (import + load + first call) | 5 to 10 s (5.5 s here, 9.1 s measured by QA, 10 s on a fresh process) | about 5 s |
 | warm call | median 51 ms, max 282 ms | median 140 ms |
-| peak memory (resident) | about 3.1 GB (torch included) | about 3.1 GB |
+| peak memory (resident) | 1.6 to 3.1 GB (3.1 GB here, 1.6 GB measured by QA; torch included) | about 3.1 GB |
 
 The earlier "2 s per call" probe is explained by loading: warm calls are 50 to 140 ms.
 
@@ -93,7 +93,7 @@ tags table; the 11+ option cut-off for calibrated choice means one question cann
 
 | option | verdict |
 |---|---|
-| A. Request time, in the server | No. 3 GB and a 5 s first request for one fallback that is right about half the time and confidently wrong on typos. |
+| A. Request time, in the server | No. 1.6 to 3 GB and a 5 to 10 s first request for one fallback that is right about half the time and confidently wrong on typos. |
 | B. Request time, separate optional helper with a disk cache | Only if A-less fixes leave real misses. Design below. |
 | C. Build time: Laya proposes lexicon entries, a human reviews | Conditional go. No runtime cost, no new dependency, the lexicon stays the single reviewed source of truth. |
 | D. Deterministic fixes first (typos, ties, 7 entries) | Do now. Expected to lift recall from 0.52 towards 0.65 on this set without any model (estimate, not measured). |
@@ -105,7 +105,7 @@ tags table; the 11+ option cut-off for calibrated choice means one question cann
 - Only for a vibe that `resolve` could not turn into tags, after the typo pass. Result is cached on disk in
   `cache/vibe_laya.json` (private, git-ignored, keyed by the normalised vibe), so each phrase is paid for once.
 - Never blocks a request: a 3 s timeout, and the first miss answers with the keyword fallback while the helper warms; the
-  next request finds the cached answer. The helper process exits after 60 s idle so 3 GB is not held.
+  next request finds the cached answer. The helper process exits after 60 s idle so the memory is not held.
 - Family -> tags uses weight 0.5 (same as `KEYWORD_HIT`), accepted only at p >= 0.6, and the UI labels it "guessed", so the
   honest "nothing fits" message stays for low confidence.
 - Acceptance gate: it must raise `bin/vibe-eval` recall on the unresolved set without lowering the resolved set, measured
