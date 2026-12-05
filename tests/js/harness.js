@@ -14,7 +14,7 @@ function makeSandbox({ fetch } = {}) {
   const storage = new Map();
   const classes = new Set();
   const sandbox = {
-    console, URLSearchParams, AbortController, TextEncoder,
+    console, URL, URLSearchParams, AbortController, TextEncoder,
     timers, storage, classes,
     fetch: fetch || (async () => { throw new Error("unexpected fetch"); }),
     setTimeout: (fn, ms) => { timers.push({ fn, ms, cleared: false }); return timers.length; },
