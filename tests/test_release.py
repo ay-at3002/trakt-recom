@@ -310,6 +310,33 @@ class VersionTest(unittest.TestCase):
             self.assertNotRegex(text, r"token[^\n]{0,60}\bmonths?\b")
 
 
+class HookLeakTest(unittest.TestCase):
+    """Git sets GIT_DIR and GIT_INDEX_FILE while a hook runs. The tests must not act on whatever repo those name:
+    it once got core.bare flipped, a leaked user.name/user.email and a stray staged file."""
+
+    def test_release_tests_leave_the_repo_named_by_git_env_untouched(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sentinel = Path(tmp) / "sentinel"
+            sentinel.mkdir()
+            run = lambda *a, **k: subprocess.run(a, cwd=sentinel, capture_output=True, text=True, check=True, env=clean_env(), **k)
+            run("git", "init", "-q")
+            (sentinel / "keep.txt").write_text("x\n")
+            run("git", "add", "keep.txt")
+            gitdir = sentinel / ".git"
+            snap = lambda: ((gitdir / "config").read_bytes(), (gitdir / "index").read_bytes(), run("git", "status", "--porcelain").stdout)
+            before = snap()
+            env = clean_env(GIT_DIR=str(gitdir), GIT_INDEX_FILE=str(gitdir / "index"), GIT_WORK_TREE=str(sentinel))
+            r = subprocess.run([sys.executable, "-B", "-m", "unittest", "-q",
+                                "tests.test_release.BinScriptsTest.test_secrets_guard_passes_on_a_clean_repo_and_says_what_it_checks",
+                                "tests.test_release.BinScriptsTest.test_readme_freshness_warns_but_does_not_fail",
+                                "tests.test_release.BinScriptsTest.test_secrets_guard_blocks_client_id_and_tokens_in_the_staged_diff"],
+                               cwd=ROOT, capture_output=True, text=True, env=env, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stderr[-800:])
+            self.assertEqual(snap(), before, "a test acted on the repo named by GIT_DIR / GIT_INDEX_FILE")
+            self.assertNotIn("[user]", (gitdir / "config").read_text())
+            self.assertNotIn("bare = true", (gitdir / "config").read_text())
+
+
 class BinScriptsTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

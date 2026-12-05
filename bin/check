@@ -34,7 +34,7 @@ import sys
 for f in sys.argv[1:]:
     compile(open(f).read(), f, "exec")
     print("ok", f)
-' server.py engine.py trakt.py feedback.py vibes.py
+' server.py engine.py trakt.py feedback.py
 }
 
 run_js() {
