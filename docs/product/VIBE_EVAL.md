@@ -14,25 +14,47 @@ fantasy at 0.71); it costs 5 to 10 s to start and 1.6 to 3 GB of memory; and the
 unresolved terms are typos that `difflib` fixes in the stdlib, and most of the others are words a human adds to the lexicon in a
 minute.
 
+## Current headline: QA's held-out set v2 (57 terms)
+
+QA's private set v2 (57 terms; DS sees scores and failure classes only): recall **0.531 -> 0.535** with the frequency
+tie-break (baseline: main after the typo change; precision 0.524, 43 of 57 resolve; before the typo change 0.430).
+Neutral: typos up, moods slightly down. With 57 terms a 0.05 gain is about three terms. This replaces the old 18-term
+set as the headline. Open failure classes from QA: (a) everyday mood words missing from the lexicon (moods are the
+weakest kind, 0.38); (b) short noun-plus-noun subject phrases; (c) situations (a time of day, an event) and format words
+(a type of programme); (d) corrected common genre words whose tag sets are too narrow.
+
+Two limits of `bin/vibe-eval` (dev set): it does not pass `text_words`, so the never-correct-catalogue-words guard is
+covered only by unit tests (one of them engine-level); and it orders equal-weight tags by `tag_counts` from public lists,
+while the app orders them by the counts of its own candidate pool, so the tags the app shows can differ.
+
 ## Update: synonym table from a local embedding model (proposal 01, first batch)
 
-`tools/build_vibe_synonyms.py` embeds the hand-written aliases and 256 candidate words (from 321 hand-written in
-`tools/vibe_words.txt`; the rest are words the lexicon or tags already understand) with BAAI/bge-small-en-v1.5 (MIT,
-revision 5c38ec7c, safetensors sha256 3c9f3166...e21ad, transformers 5.2.0, torch 2.14.1, offline). A word maps to its
-nearest alias when cosine >= 0.80 and it beats the best alias of any other mood by >= 0.03. 59 of 256 map; the build is
-reproducible (same sha256 on two runs). The app reads only `vibe_synonyms.json` with the standard library.
+`tools/build_vibe_synonyms.py` embeds the hand-written aliases and 315 candidate words (from `tools/vibe_words.txt`,
+hand-written; words the lexicon or tags already understand are skipped) with BAAI/bge-small-en-v1.5 (MIT, revision
+5c38ec7c, safetensors sha256 3c9f3166...e21ad, transformers 5.2.0, torch 2.14.1; `HF_HUB_OFFLINE` and
+`TRANSFORMERS_OFFLINE` are forced). A word maps to its nearest alias when cosine >= 0.80 and it beats the best alias of
+any other mood by >= 0.03. 67 of 315 map; the build is reproducible (same sha256 on two runs). The app reads only
+`vibe_synonyms.json` with the standard library. Two words were removed from the list after review because the model
+mapped them to the wrong mood: "downbeat" (-> offbeat, Security) and "summery" (-> campy, DS).
 
-Precision gate: QA reviews all 59 mappings blind (scores and target aliases hidden); at most 5% may be wrong, else the
-thresholds go up. DS's own spot check: no offensive pairs; two doubtful (downbeat -> offbeat, cursed -> grim). Looser
-thresholds (0.78 / 0.015) would add 24 words with about 4 wrong (17%), so they were not used.
+Targets: class (a) everyday mood words gained mappings such as upbeat, sunny, mellow, bright, fun, adorable, nervous.
+Class (c) mostly did NOT map: situation and format words (date night, rainy, late night, docuseries, standup, reality
+tv, wildlife) have no close mood word, because they are formats or tags, not moods. They need a table that may also map
+to tags (`stand-up-comedy`, `documentary`, `reality`), which changes the file's schema and so needs a new Security
+review: a next proposal, not this PR.
 
-Recall: the dev set does not use these words, so it is unchanged (0.775). Held-out: QA measures; that is the headline.
+Precision gate: QA reviews all 67 mappings blind (scores and target words hidden); at most 5% may be wrong, else the
+thresholds go up. DS spot check: no offensive pairs; one doubtful left for QA to judge (cursed -> grim). Looser
+thresholds (0.78 / 0.015) would add about 24 words with about 4 wrong (17%), so they were not used.
 
+Recall: the dev set does not use these words, so it is unchanged (0.775). QA's held-out v2 decides.
+
+## Update: frequency tie-break and catalogue words (proposal 02, first part)
 
 Equal-weight tags are ordered by how many catalogue titles carry them (then general before specific, then lexicon order),
 and a word found in any candidate's title, tagline or overview is never typo-corrected. The evaluation now passes
 `tag_counts` (tag -> titles in Trakt's public trending, popular, anticipated and box-office lists, 510 titles; no watch
-history) so it orders tags as the app does.
+history), close to how the app orders them (see the limits under the headline).
 
 Dev set (secondary): recall 0.781 -> 0.775, precision 0.531 -> 0.529. Up: dark and gritty crime 0.50 -> 0.75, uplifting
 sports 0.75 -> 1.00. Down: slow burn 1.00 -> 0.67, eerie but warm 0.40 -> 0.20, creepy kids 0.80 -> 0.60, all because
@@ -42,6 +64,7 @@ first tags shown are the ones most titles carry. Held-out: QA re-baselines. Live
 `stoner-comedy`); "scary" leads with `horror`. The `coming-of-age` match for "age" is the older tag-part rule, unchanged
 here. Co-occurrence expansion (the second part of proposal 02) is on hold until proposal 01 is measured.
 
+## Update: typo tolerance and lexicon gaps (vibes.py only)
 
 **Headline: QA's held-out set, 18 terms** (20 minus the 2 disclosed to DS in a fix brief; QA scores it, DS never sees
 the terms; PYTHONHASHSEED=0, and results no longer depend on the seed): recall **0.519 -> 0.574** (+0.055), precision
