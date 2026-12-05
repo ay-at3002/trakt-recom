@@ -242,7 +242,7 @@ The normal pool has only what Trakt recommends, relates, trends and lists as pop
   is replaced and the disk cache written). A tag that returns nothing is stored empty (negative cache); a failed fetch keeps the
   old fill. Tags are validated against `TAG_SLUG`; `genres=` is used for slugs in `TRAKT_GENRES`, else `subgenres=`.
 - **Use.** `recommend` adds cached fill items of the thin vibes' tags **only through `add()`**, so they pass the gate; the leak guard
-  covers them as any candidate. If the pool grew, vocabulary and fits are re-resolved. `filling: true` is on the response only while
+  covers them as any candidate. If the pool grew, only the per-vibe fit counts are recomputed; the vibes are not re-resolved, so fill titles' words and tags cannot change how the typed text is read (typo keep-words, segmentation, tag order). `filling: true` is on the response only while
   a wanted tag is still unfetched (the key is absent otherwise, so a response with no fill need is byte-identical to before).
 - **Bounds.** The size caps follow docs/product/COMPLIANCE.md ("do not grow the cache into a browsable catalog").
 

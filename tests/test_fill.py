@@ -36,14 +36,14 @@ class FillTest(unittest.TestCase):
         engine.CACHE_DIR = Path(self.tmp.name) / "cache"
         reset_engine_state()
         engine.SEARCH_GAP = 0
-        self.calls, self.served, self.fail = [], {}, False
+        self.calls, self.served, self.down = [], {}, False
 
         def no_network(*a, **k):
             raise AssertionError("unexpected network call")
 
         def request(path, body=None, token=None, timeout=30):
             self.calls.append((path, token))
-            if self.fail:
+            if self.down:
                 raise OSError("down")
             tag = path.split("=")[1].split("&")[0]
             return rows_for(self.served.get(tag, []))
@@ -97,6 +97,19 @@ class FillTest(unittest.TestCase):
         fresh = engine.recommend("shows", vibe_text="zombies")
         self.assertIsNot(fresh, thin)
         self.assertIsNotNone(self.vibe_row(fresh))
+
+    def test_fill_titles_do_not_change_how_the_typed_text_is_read(self):
+        fill = zombies(30)
+        for it in fill:
+            it["overview"] = "zombis everywhere"          # the typed word, misspelt, appears in every fill title
+        self.served["zombie"] = fill
+        state = self.state(zombies(3, start=900))
+        engine._cache["shows"] = state
+        before = engine.recommend("shows", vibe_text="zombis")["vibe"]
+        after = engine.recommend("shows", vibe_text="zombis")["vibe"]
+        self.assertGreater(after[0]["matches"], before[0]["matches"], "the fill landed")
+        for key in ("text", "tags", "keywords"):
+            self.assertEqual(after[0][key], before[0][key], f"fill titles must not change the readout ({key})")
 
     def test_genres_use_the_genres_filter_and_other_tags_the_subgenres_filter(self):
         self.served.update({"talk-show": [item(3000 + i, f"Talk {i}", genres=("talk-show",)) for i in range(25)]})
@@ -157,7 +170,7 @@ class FillTest(unittest.TestCase):
         old = {"zombie": {"at": 1.0, "items": zombies(4, start=7000)}}
         state = self.state(zombies(3, start=900), fill=old)
         engine._cache["shows"] = state
-        self.fail = True
+        self.down = True
         res = engine.recommend("shows", vibe_text="zombies")     # the cached tag is stale (at=1.0): it is queued, the fetch fails
         self.assertEqual(engine._cache["shows"]["fill"], old, "the old items survive a failed fetch")
         self.assertIn("zombie", engine._fill_failed["shows"])

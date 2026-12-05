@@ -701,8 +701,8 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
                 for it in (stored.get(tag) or {}).get("items", ()):
                     add(it)
             filling = _want_fill(kind, wanted, data)
-            if len(pool) != before:
-                vocab, fits = resolve_vibes()  # the new titles bring their tags into the vocabulary
+            if len(pool) != before:  # recount only: re-resolving would let fill titles' words and tags change how the typed text is read
+                fits = [sum(vibes.score(_tags(e["item"]), _vibe_words(e["item"]), [r]) >= vibes.FIT for e in pool.values()) for r in resolved]
         live = [r for r, n in zip(resolved, fits) if n]
         vibe_on = bool(live)
         total_w = W_AFFINITY + W_QUALITY + W_SOURCE + (W_VIBE if vibe_on else 0) + (W_FEEDBACK if fb_on else 0)
