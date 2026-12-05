@@ -11,7 +11,7 @@ section 11. Nothing was run against a live account for this document. Code claim
 ## 1. Where Recom already stands, and the gap
 
 Shipped: strategy rows, time-decayed taste profile, vibe text and chips, feedback that re-scores, never-watched guarantee, title search with
-detail dialog, Insights. A vibe engine is in progress on `feat/vibe-understanding`. Already in `BACKLOG.md` and therefore not re-proposed:
+detail dialog, Insights. Vibe understanding has shipped (`vibes.py`: mood lexicon, comma-separated vibes, family expansion, keyword fallback). Already in `BACKLOG.md` and therefore not re-proposed:
 Tonight mode (R-26), score breakdown (R-29), taste pin and mute (R-41), discovery slider (R-35), filters (R-43), rewatch row (R-46),
 shareable shortlist (R-47), household epic (R-42).
 
@@ -49,7 +49,7 @@ Order here is by idea number, not rank. Ranking is in section 5.
 - **User problem.** Sliders and chips change rows with no before and after, and you cannot tell what the engine weighs.
 - **What it does.** Four plain controls on the score parts (taste, crowd rating, source, mood) plus the existing vibe and memory. While you drag, a diff strip shows "3 in, 2 out" on top picks; holding a key flips between before and after. A "your weights vs the tested best" line keeps users from wrecking the ranking.
 - **Why distinctive.** Netflix offers thumbs only. Letterboxd has filters, not weights. Few recommenders let a user move the score and show the consequence.
-- **How.** Weights are module constants (`engine.py:35`, terms around `:473`); shares already exist (`_shares`, `engine.py:381`). Add clamped `w_*` request parameters, include them in the memo key (`engine.py:429`) and renormalise (`total_w`). The diff is a client comparison of two `/api/recs` payloads. Reset button restores defaults. `_evaluate` already exposes `best_alpha` for the comparison line.
+- **How.** Weights are the `W_*` module constants in `engine.py`; per-term shares already exist (`engine._shares`). Add clamped `w_*` request parameters to `engine.recommend`, include them in its `memo_key` and renormalise (`total_w`). The diff is a client comparison of two `/api/recs` payloads. Reset button restores defaults. `_evaluate` already exposes `best_alpha` for the comparison line.
 - **Data from Trakt.** None new.
 - **Effort.** M. **Risk.** Low: a user can set quality to 0; keep reset and the comparison. Overlaps R-29 (breakdown) and R-41 (pin and mute): build as the control layer on top of R-29, and keep R-41 separate.
 - **Success metric.** Fewer repeated back-and-forth slider moves per session; in a usability pass, the owner can say what a change did.
@@ -58,7 +58,7 @@ Order here is by idea number, not rank. Ranking is in section 5.
 - **User problem.** The list is mostly consensus, so it shows what everyone already knows.
 - **What it does.** A two-sided row: "Loved by you, so-so by the crowd" and "Crowd loves, you probably will not". Each card shows two dots, crowd and predicted you.
 - **Why distinctive.** Letterboxd shows averages and your rating after the fact. Nobody predicts your gap before you watch.
-- **How.** The residual profile already exists (`build_profile(residual=True)`, `engine.py:309`; `crowd_gap` in `insights`, `engine.py:880`). For a candidate, predicted residual is its mean tag residual affinity with shrinkage; show it when quality is below the median and predicted residual is above +1. Gate: the row appears only when mean `resid_corr` is at least 0.15 with at least 50 test items, reusing the S17 gate; otherwise show "weak signal" or hide.
+- **How.** The residual profile already exists (`engine.build_profile(residual=True)`; `crowd_gap` in `engine.insights`). For a candidate, predicted residual is its mean tag residual affinity with shrinkage; show it when quality is below the median and predicted residual is above +1. Gate: the row appears only when mean `resid_corr` is at least 0.15 with at least 50 test items, reusing the S17 gate; otherwise show "weak signal" or hide.
 - **Data from Trakt.** None new (ratings and community ratings are cached).
 - **Effort.** M. **Risk.** Medium: the residual model is weak (tag-only, AUC 0.71 to 0.78), so predicted gaps are partly noise. The card must say "predicted".
 - **Success metric.** Like rate and open rate on the first group compared with the trending row; top-decile precision of "rated at least crowd + 1" on the holdout.
@@ -76,7 +76,7 @@ Order here is by idea number, not rank. Ranking is in section 5.
 - **User problem.** People cannot see their taste as a story, and trust in a recommender follows self-recognition.
 - **What it does.** One card: top genres, decades, "you rate harsh or generous", your gap to the crowd, rising and fading tags (taste drift), and a scrubber that replays the card through the memory windows. A "that is me / not me" pair feeds back. Local PNG export only.
 - **Why distinctive.** Spotify Wrapped-style summaries come once a year and are not explainable. This is on demand and tied to the engine's actual profile.
-- **How.** Fields already exist in `insights()` (`engine.py:853-904`): genres, subgenres, decades, languages, actors, rating histogram, `crowd_gap`, activity by month. Add rewatch rate (plays above 1), runtime preference, contrarian label, and drift = L1 distance between 1-month and lifetime affinity vectors with the existing exposure shrinkage. Canvas export in the browser.
+- **How.** Fields already exist in `engine.insights`: genres, subgenres, decades, languages, actors, rating histogram, `crowd_gap`, activity by month. Add rewatch rate (plays above 1), runtime preference, contrarian label, and drift = L1 distance between 1-month and lifetime affinity vectors with the existing exposure shrinkage. Canvas export in the browser.
 - **Data from Trakt.** None new for the base card. Time-of-day or weekday rhythm needs `/sync/history`, which is not cached and whose old timestamps include a bulk-import artefact, so rhythm is left out of the first version (see idea 14).
 - **Effort.** M. **Risk.** Low technically; privacy if shared (keep export local, no sharing, R-47 stays separate).
 - **Success metric.** Insights opens; "that is me" share; scrubber use.
@@ -85,7 +85,7 @@ Order here is by idea number, not rank. Ranking is in section 5.
 - **User problem.** A recommender that never says no is hard to trust, and popular titles you would dislike are invisible.
 - **What it does.** A collapsed row "Probably not for you": high-consensus titles with low predicted fit and the reason ("heavy on genres you rate 5 of 10"). A "yes, I would skip" tap confirms and teaches the profile; a "no, I would watch" corrects it.
 - **Why distinctive.** Netflix cannot be seen saying "skip this". The confirm taps give a free calibration number.
-- **How.** Candidates in the top quality decile whose affinity is below 0.4 and that are not hidden or watched; reason from the two most negative tags (the liked-tag logic near `engine.py:486`, inverted). Offline check before shipping: among holdout titles in the top quality decile, the low-affinity group must have a clearly lower mean rating and at least twice the base rate of ratings at or below 6; otherwise do not ship.
+- **How.** Candidates in the top quality decile whose affinity is below 0.4 and that are not hidden or watched; reason from the two most negative tags (the liked-tag reason logic in `engine.recommend`, inverted). Offline check before shipping: among holdout titles in the top quality decile, the low-affinity group must have a clearly lower mean rating and at least twice the base rate of ratings at or below 6; otherwise do not ship.
 - **Data from Trakt.** None new.
 - **Effort.** M. **Risk.** Medium: with consensus dominating, most high-consensus titles you also rate high, so the set may be tiny or wrong; tag negatives are coarse (a loved horror film in a "disliked" genre).
 - **Success metric.** Agreement rate on the confirm taps (target to be set after the first 30 taps).
@@ -139,7 +139,7 @@ Order here is by idea number, not rank. Ranking is in section 5.
 - **User problem.** Couples spend longer choosing than watching.
 - **What it does.** Enter a partner's Trakt username; a "Both" row ranks by the lower of the two fits, excludes anything either has seen, and gives reasons for both ("you 82, Sam 76, neither has seen it").
 - **Why distinctive.** The biggest differentiator on the list; no mainstream recommender blends two private histories.
-- **How.** `trakt.call` adds the Authorization header only when a token is passed (`trakt.py:39-47`), so a public `/users/{slug}/ratings` works with the client id alone (a private profile probably answers 401 or 403; untested). Build the partner profile with the same `build_profile`, z-score each user's ratings, cache derived aggregates under `cache/` with a 24 hour TTL and a clear-on-request control. Offline check: treat a random half of the owner's ratings as "user B" and check the blend recovers held-out 8+ versus 6- better than either alone (this validates the maths only).
+- **How.** `trakt.call` adds the Authorization header only when a token is passed, so a public `/users/{slug}/ratings` works with the client id alone (a private profile probably answers 401 or 403; untested). Build the partner profile with the same `build_profile`, z-score each user's ratings, cache derived aggregates under `cache/` with a 24 hour TTL and a clear-on-request control. Offline check: treat a random half of the owner's ratings as "user B" and check the blend recovers held-out 8+ versus 6- better than either alone (this validates the maths only).
 - **Data from Trakt.** `/users/{slug}/ratings`, `/users/{slug}/history` (public profiles only).
 - **Effort.** L. **Risk.** High. It is cross-user data, which PRD section 4.2 puts out of scope and decision D10 and R-42 cover. It stores another person's data on disk. It needs an ADR and the partner's knowledge first. Not recommended before that decision.
 - **Success metric.** Used at least weekly; Both hero accepted more often than the solo hero.
@@ -148,7 +148,7 @@ Order here is by idea number, not rank. Ranking is in section 5.
 - **User problem.** "Something cosy but a bit smart" fails with chip and keyword overlap.
 - **What it does.** The vibe box expands words to weighted tags and moods, and autocompletes from the local tag vocabulary.
 - **Why distinctive.** Plain-language mood search that runs on your machine with no paid API.
-- **How.** One interface `expand(query) -> {tag: weight}`. Stdlib: a 80 to 150 entry synonym map, a crude suffix stemmer and TF-IDF over cached overviews and taglines. Laya (optional): classify the query into the same fixed tag and mood set with probabilities, cached by query string and off the request path; fall back to the map when absent. This overlaps the in-progress `feat/vibe-understanding` branch: check that branch first, and treat this idea as "extend, do not duplicate". Offline: build about 30 query-to-title pairs from the owner's own rated titles and measure recall at 20 for current, stdlib and Laya.
+- **How.** Extend the shipped `vibes.py`, do not rebuild it: `LEXICON` and `resolve_all` already map moods and comma-separated vibes to weighted tags, and words that resolve to nothing fall back to plain keyword matching against title, tagline and overview. The gaps to close: (a) autocomplete in the vibe box from the local tag vocabulary; (b) a weighted keyword fallback (TF-IDF over cached overviews and taglines, standard library `Counter`) so unresolved words score better than a flat hit; (c) optional Laya: classify a word that resolves to nothing into the existing tag and mood set with probabilities, cached by query string and off the request path, falling back to the current behaviour when Laya is absent. Offline: build about 30 query-to-title pairs from the owner's own rated titles and measure recall at 20 for the shipped resolver, the TF-IDF fallback and Laya.
 - **Data from Trakt.** None new.
 - **Effort.** M. **Risk.** Medium: synonym coverage; tone words missing from overviews.
 - **Success metric.** Recall at 20 on the gold pairs; vibe use rate.

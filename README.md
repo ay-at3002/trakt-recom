@@ -166,5 +166,5 @@ scheme is an open trade-dress question (see `docs/product/COMPLIANCE.md`).
 
 - [Architecture, scope freeze and plan](docs/ARCHITECTURE.md)
 - [Low-level design](docs/LLD.md)
-- [Standout feature proposals](docs/product/STANDOUT_FEATURES.md) (14 ranked ideas, top 5 and what to build first)
+- [Standout feature proposals](docs/product/STANDOUT_FEATURES.md) (14 ideas, top 5 ranked, and what to build first)
 - [Changelog](CHANGELOG.md) and the product docs in `docs/product/` (decision log, operations runbook, release gates)
