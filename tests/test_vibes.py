@@ -115,9 +115,12 @@ class ResolveTest(unittest.TestCase):
         self.assertEqual(vibes.resolve("zombies", VOCAB)["tags"]["zombie"], 1.0)
 
     def test_strong_tag_spreads_to_its_family(self):
-        r = vibes.resolve("horror", VOCAB)  # exact tag, weight 1: folk-horror follows at FAMILY
+        r = vibes.resolve("western", {"western", "neo-western"})  # exact tag, weight 1: neo-western follows at FAMILY
+        self.assertEqual(r["tags"]["western"], 1.0)
+        self.assertAlmostEqual(r["tags"]["neo-western"], vibes.FAMILY)
+        r = vibes.resolve("horror", VOCAB)  # "horror" is also a mood word now: its family tags come at the mood's weight
         self.assertEqual(r["tags"]["horror"], 1.0)
-        self.assertAlmostEqual(r["tags"]["folk-horror"], vibes.FAMILY)
+        self.assertEqual(r["tags"]["folk-horror"], 1.0)
 
     def test_weak_tag_does_not_spread(self):
         r = vibes.resolve("sad", {"drama", "family-drama", "tragedy"})
@@ -289,6 +292,29 @@ class TypoAndGapTest(unittest.TestCase):
             r = vibes.resolve_all(text, [], vibes.KNOWN_TAGS)
             self.assertTrue(r and all(x["tags"] for x in r), text)
             self.assertIn(tag, {t for x in r for t in x["tags"]}, text)
+
+
+class MoodRepairTest(unittest.TestCase):
+    def top(self, text):
+        return vibes.summary(vibes.resolve_all(text, [], vibes.KNOWN_TAGS), [0])[0]["tags"]
+
+    def test_hopeful_meditative_and_dreamy_lead_with_their_own_mood(self):
+        self.assertFalse({"sports", "boxing", "mountaineering"} & set(self.top("hopeful")[:3]), self.top("hopeful"))
+        self.assertNotEqual(self.top("meditative")[0], "slow-burn-romance")
+        self.assertFalse({"children", "family"} & set(self.top("dreamy")), self.top("dreamy"))
+        self.assertEqual(self.top("dreamy")[0], "magic-realism")
+
+    def test_a_tag_that_is_also_a_mood_word_gets_the_mood_on_every_path(self):
+        alone = vibes.resolve_all("romance", [], vibes.KNOWN_TAGS)[0]["tags"]
+        self.assertIn("romcom", alone)  # before: only romance and *-romance
+        self.assertEqual(alone, vibes.resolve_all("romance please", [], vibes.KNOWN_TAGS)[0]["tags"])  # word path agrees
+        self.assertIn("detective", vibes.resolve_all("mystery", [], vibes.KNOWN_TAGS)[0]["tags"])
+
+    def test_everyday_mood_words_resolve(self):
+        cases = {"nervous": "thriller", "lonely": "tragedy", "fun": "comedy", "calm": "iyashikei", "sinister": "horror",
+                 "gloomy": "tragedy", "anime": "shounen", "war": "military", "documentary": "docudrama"}
+        for word, tag in cases.items():
+            self.assertIn(tag, vibes.resolve_all(word, [], vibes.KNOWN_TAGS)[0]["tags"], word)
 
 
 class SummaryTest(unittest.TestCase):
