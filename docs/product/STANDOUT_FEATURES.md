@@ -145,8 +145,8 @@ Order here is by idea number, not rank. Ranking is in section 5.
 - **Success metric.** Used at least weekly; Both hero accepted more often than the solo hero.
 
 ### 13. Vibe search that understands words (stdlib first, Laya optional)
-- **User problem.** "Something cosy but a bit smart" fails with chip and keyword overlap.
-- **What it does.** The vibe box expands words to weighted tags and moods, and autocompletes from the local tag vocabulary.
+- **User problem.** Moods the lexicon does not know ("cosy but a bit smart") fall back to flat keyword matching.
+- **What it does.** Unknown words score by relevance instead of a flat hit, optionally get classified by Laya, and the vibe box autocompletes from the local tag vocabulary.
 - **Why distinctive.** Plain-language mood search that runs on your machine with no paid API.
 - **How.** Extend the shipped `vibes.py`, do not rebuild it: `LEXICON` and `resolve_all` already map moods and comma-separated vibes to weighted tags, and words that resolve to nothing fall back to plain keyword matching against title, tagline and overview. The gaps to close: (a) autocomplete in the vibe box from the local tag vocabulary; (b) a weighted keyword fallback (TF-IDF over cached overviews and taglines, standard library `Counter`) so unresolved words score better than a flat hit; (c) optional Laya: classify a word that resolves to nothing into the existing tag and mood set with probabilities, cached by query string and off the request path, falling back to the current behaviour when Laya is absent. Offline: build about 30 query-to-title pairs from the owner's own rated titles and measure recall at 20 for the shipped resolver, the TF-IDF fallback and Laya.
 - **Data from Trakt.** None new.
