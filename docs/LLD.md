@@ -45,6 +45,7 @@ and `*.tmp` leftovers from an interrupted write.
   related:  [ [seedItem, seedRating|null, [Item]] ... ]             # up to 6 seeds, 20 related each
   people:   [ {rating, rated_at, cast:[{id,name,slug}]} ... ]       # first 6 cast of up to 40 top-rated titles
   credits:  { "<person id>": [SlimItem] }                           # filmographies of top actors, votes >= 100
+  fill:     { "<tag slug>": {at, items: [SlimItem]} }               # optional; thin-vibe candidates (4.3b), <= 40 tags, <= 50 items each
   sig, user_at, catalog_at, derived_at, seed_ids, checked, verified,
   version (STATE_VERSION = 3; a cache with another version is discarded), user_slug (from /users/settings) }
 ```
@@ -226,6 +227,32 @@ score      = (0.25 affinity01 + 0.40 quality + 0.15 source + 0.25 vibe + 0.20 fe
     any shown item), novelty (mean `1 - min(log10(votes+1)/5, 1)`), and feedback counts per action.
 13. The response also has `profile_url`, `profile` (`loved` top 8, `disliked` bottom 3, `watched`, `rated`), `chips` (24 most common
     tags in the scored pool) and `hidden` (feedback hides, newest first).
+
+### 4.3b Thin-vibe fill (`engine._fill_*`)
+
+The normal pool has only what Trakt recommends, relates, trends and lists as popular (the first 100 of about 750), so some vibes
+("zombies", "talk show", "christmas") match under 20 titles. A vibe with fewer than `FILL_MIN = 20` fits asks for its up to
+`FILL_TAGS_PER_VIBE = 3` strongest tags (weight >= `FIT`, shaped like a slug, and either in `vibes.KNOWN_TAGS` or on a pool title).
+
+- **Fetch path.** `_want_fill` queues the tags it has no fresh fill for (24 h `FILL_TTL`; a failed tag waits `FILL_RETRY` = 5 min)
+  and starts one daemon worker per kind (`_start_fill`, a test seam). `fill_pending` takes `_locks[kind]`, fetches at most
+  `FILL_PER_RUN = 6` tags (3 at a time) with `trakt.request("/{kind}/played/all?{genres|subgenres}={tag}&limit=100&extended=full,images")`
+  and no token, keeps titles with 100 or more votes, slims them (`_SLIM` plus one image each) to `FILL_ITEMS = 50`, stores them in
+  `state["fill"][tag]`, evicts least recently used tags beyond `FILL_MAX_TAGS = 40`, and `_commit`s (new state object, so the memo
+  is replaced and the disk cache written). A tag that returns nothing is stored empty (negative cache); a failed fetch keeps the
+  old fill. Tags are validated against `TAG_SLUG`; `genres=` is used for slugs in `TRAKT_GENRES`, else `subgenres=`.
+- **Use.** `recommend` adds cached fill items of the thin vibes' tags **only through `add()`**, so they pass the gate; the leak guard
+  covers them as any candidate. A fill item is offered to `add()` only if `_fill_fits` holds for a thin vibe: it carries the vibe's
+  top tag (strongest tag at `FIT` or more) and, when the vibe has two or more tags at `FIT` or more, at least one more of those. A vibe
+  with a single fit tag ("zombies", "medical", "heist") has no second-tag check. Fill-only titles are remembered (`fill_ids`); when the base pool already had
+  `MIN_ROW` or more fits for every vibe a title fits, the vibe row lists it after the pool titles (`_late`), and otherwise ties are
+  broken by how many of the vibes' tags a title carries (`_overlap`); both terms are 0 when no fill title is in the pool, so every other
+  answer is unchanged. A vibe whose top tag is in `FILL_SKIP` (`talk-show`, `musical`, `medical-drama`) is never filled; it keeps its pool titles or shows an empty state. A fetched row needs an `ids.trakt`, a `str` slug matching
+  `[a-z0-9-]+` and a numeric `votes` of at least 100, else it is skipped. `fill_pending` takes at most `FILL_BUDGET` = 30 requests per
+  `FILL_WINDOW` = 10 minutes (the rest back off like failures) and, in a `finally`, removes every attempted tag from the queue and
+  stamps those not stored as failed. If the pool grew, only the per-vibe fit counts are recomputed; the vibes are not re-resolved, so fill titles' words and tags cannot change how the typed text is read (typo keep-words, segmentation, tag order). `filling: true` is on the response only while
+  a wanted tag is still unfetched (the key is absent otherwise, so a response with no fill need is byte-identical to before).
+- **Bounds.** The size caps follow docs/product/COMPLIANCE.md ("do not grow the cache into a browsable catalog").
 
 ### 4.3a Vibe understanding (`vibes.py`)
 

@@ -63,3 +63,8 @@ def reset_engine_state():
     for c in (engine._cache, engine._eval_cache, engine._search_cache, engine._last_forced, trakt._pending, *engine._memo.values()):
         c.clear()
     engine._search_last[0] = 0.0
+    for table in (engine._fill_wanted, engine._fill_used, engine._fill_failed):
+        for d in table.values():
+            d.clear()
+    engine._fill_running.update({k: False for k in engine.KINDS})
+    engine._fill_calls.clear()

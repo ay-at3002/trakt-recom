@@ -44,6 +44,25 @@ HIDING = ("dislike", "seen")  # feedback actions that remove a title for good
 RELATED_SEEDS = 6
 PEOPLE_TITLES = 40
 TOP_PICKS, ROW_SIZE, MIN_ROW = 12, 20, 4
+
+# Tag fill: a vibe that fits fewer than FILL_MIN titles in the pool asks for more titles carrying its strongest tags.
+# They come from Trakt's most-played list filtered by that tag (tag slugs only; vibe text never leaves the machine),
+# are fetched in the background and cached per tag. Bounds are sized against docs/product/COMPLIANCE.md ("do not grow
+# the cache into a browsable catalog"): at most FILL_MAX_TAGS tags per kind, FILL_ITEMS titles each, evicted least recently used.
+FILL_MIN, FILL_TAGS_PER_VIBE, FILL_MAX_TAGS, FILL_ITEMS, FILL_PER_RUN = 20, 3, 40, 50, 6
+FILL_TTL, FILL_RETRY = 24 * 3600, 300     # a fetched tag is fresh for a day; a failed one is not retried for 5 minutes
+FILL_FETCH = 100                          # one page: the 100 most played titles with the tag
+FILL_MIN_VOTES = 100
+FILL_BUDGET, FILL_WINDOW = 30, 600        # at most 30 fill requests per 10 minutes, across tags and kinds
+# Tags whose fetched titles were too loose in QA (panel and travel shows, illness dramas, thin musical lists): a vibe led by
+# one of them is never filled and keeps what the pool has, or an honest empty state.
+FILL_SKIP = frozenset({"talk-show", "musical", "medical-drama"})
+SLUG = re.compile(r"[a-z0-9-]+")
+TAG_SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+# Trakt's genre slugs (GET /genres/shows and /genres/movies); every other tag is a subgenre.
+TRAKT_GENRES = frozenset("""action adventure animation anime biography children comedy crime documentary donghua drama family
+    fantasy game-show history holiday home-and-garden horror mini-series music musical mystery news reality romance
+    science-fiction short soap special-interest sporting-event superhero suspense talk-show thriller war western""".split())
 MEMORY = [("1 month", 30), ("3 months", 90), ("1 year", 365), ("3 years", 1095), ("Lifetime", 36500)]
 
 
@@ -211,6 +230,153 @@ def _fetch_credits(kind, token, people, key):
 
     with ThreadPoolExecutor(6) as ex:
         return dict(ex.map(one, ids))
+
+
+# ---- tag fill (background) -----------------------------------------------
+
+_fill_lock = threading.Lock()
+_fill_wanted = {k: {} for k in KINDS}    # kind -> {tag: time asked}: set by recommend(), drained by the fill worker
+_fill_used = {k: {} for k in KINDS}      # kind -> {tag: last time a request used it}: the LRU order
+_fill_failed = {k: {} for k in KINDS}    # kind -> {tag: time of the last failed fetch}
+_fill_running = {k: False for k in KINDS}
+_fill_calls = []                         # times of recent fill requests (the global budget)
+
+
+def _fetch_fill_tag(kind, tag):
+    """The most played titles carrying one tag, slimmed. The call is public (client id only, no user token)."""
+    if not TAG_SLUG.fullmatch(tag):
+        raise ValueError("not a tag slug")
+    key = KINDS[kind]
+    param = "genres" if tag in TRAKT_GENRES else "subgenres"
+    rows = trakt.request(f"/{kind}/played/all?{param}={tag}&limit={FILL_FETCH}&{EXT}")
+    items = []
+    for row in rows:
+        it = row.get(key) if isinstance(row, dict) else None
+        ids = (it or {}).get("ids") or {}
+        votes = (it or {}).get("votes")
+        slug = ids.get("slug")
+        # a row the output builder cannot render (no str slug) or without a numeric vote count is skipped, not the whole tag
+        if (it and ids.get("trakt") and isinstance(slug, str) and SLUG.fullmatch(slug)
+                and isinstance(votes, (int, float)) and not isinstance(votes, bool) and votes >= FILL_MIN_VOTES):
+            slim = {k: it.get(k) for k in _SLIM}
+            imgs = it.get("images") or {}
+            slim["images"] = {k: (imgs.get(k) or [])[:1] for k in ("poster", "fanart", "logo")}
+            items.append(slim)
+        if len(items) >= FILL_ITEMS:
+            break
+    return items
+
+
+def fill_pending(kind):
+    """Fetch the tags recommend() asked for (at most FILL_PER_RUN, and within the global request budget) and publish them
+    as a new state object, so memoized results are recomputed. A failed fetch keeps the tag's previous items. Every
+    attempted tag leaves the queue, and one that was not stored is stamped as failed (back-off), whatever went wrong.
+    Returns the tags that were stored."""
+    with _fill_lock:
+        tags = sorted(_fill_wanted[kind], key=_fill_wanted[kind].get)[:FILL_PER_RUN]
+    now, stored = time.time(), []
+    try:
+        with _fill_lock:
+            _fill_calls[:] = [t for t in _fill_calls if t > now - FILL_WINDOW]
+            allowed_n = max(FILL_BUDGET - len(_fill_calls), 0)
+            _fill_calls.extend([now] * len(tags[:allowed_n]))
+        fetch = tags[:allowed_n]
+        results = {}
+        if fetch:
+            def one(tag):
+                try:
+                    return tag, _fetch_fill_tag(kind, tag)
+                except Exception:
+                    return tag, None
+            with ThreadPoolExecutor(3) as ex:
+                results = dict(ex.map(one, fetch))
+        with _locks[kind]:
+            s = dict(_cache.get(kind) or {})
+            fill = dict(s.get("fill") or {})
+            fetched = []
+            for tag, items in results.items():
+                if items is not None and s:
+                    fill[tag] = {"at": now, "items": items}
+                    fetched.append(tag)
+            if fetched:
+                used = _fill_used[kind]
+                for tag in sorted(fill, key=lambda t: used.get(t, fill[t]["at"]))[: max(len(fill) - FILL_MAX_TAGS, 0)]:
+                    del fill[tag]
+                s["fill"] = fill
+                _commit(kind, s, disk=True)
+                stored = fetched              # only once the new state is published
+    finally:
+        with _fill_lock:
+            for tag in tags:
+                _fill_wanted[kind].pop(tag, None)
+                if tag not in stored:
+                    _fill_failed[kind][tag] = now
+    return stored
+
+
+def _run_fill(kind):
+    try:
+        while True:
+            fill_pending(kind)
+            with _fill_lock:
+                if not _fill_wanted[kind]:
+                    return
+    except Exception as e:  # a background helper must never take the server down
+        print(f"WARNING tag fill failed: {type(e).__name__}", file=sys.stderr)
+    finally:
+        with _fill_lock:
+            _fill_running[kind] = False
+
+
+def _start_fill(kind):  # the seam tests replace to run the worker inline
+    threading.Thread(target=_run_fill, args=(kind,), daemon=True).start()
+
+
+def _want_fill(kind, tags, data):
+    """Queue tags that have no fresh fill yet and did not just fail; start the worker. Returns True if any is pending."""
+    now, fill, pending = time.time(), data.get("fill") or {}, False
+    with _fill_lock:
+        for tag in tags:
+            _fill_used[kind][tag] = now
+            if (fill.get(tag) or {}).get("at", 0) > now - FILL_TTL:
+                continue
+            if now - _fill_failed[kind].get(tag, 0) < FILL_RETRY:
+                continue
+            if tag in _fill_wanted[kind] or len(_fill_wanted[kind]) < FILL_MAX_TAGS:
+                _fill_wanted[kind].setdefault(tag, now)
+                pending = True
+        start = pending and not _fill_running[kind]
+        if start:
+            _fill_running[kind] = True
+    if start:
+        _start_fill(kind)
+    return pending
+
+
+def _fill_tags(resolved, fits, vocab):
+    """The tags a thin vibe asks for: its strongest tags that count as a fit, at most FILL_TAGS_PER_VIBE each, and only
+    slugs that are known (the lexicon's or the catalogue's)."""
+    out = []
+    for r, n in zip(resolved, fits):
+        if n >= FILL_MIN:
+            continue
+        top = min((t for t, w in r["tags"].items() if w >= vibes.FIT), key=lambda t: (-r["tags"][t], t.count("-"), t), default=None)
+        if top in FILL_SKIP:
+            continue
+        strong = sorted((t for t, w in r["tags"].items() if w >= vibes.FIT and t not in FILL_SKIP and TAG_SLUG.fullmatch(t) and (t in vibes.KNOWN_TAGS or t in vocab)),
+                        key=lambda t: (-r["tags"][t], t.count("-"), t))
+        out += [t for t in strong[:FILL_TAGS_PER_VIBE] if t not in out]
+    return out
+
+
+def _fill_fits(tags, r):
+    """Whether a fetched title really belongs to vibe `r`: it carries the vibe's top tag and, when the vibe has two or more
+    tags that count as a fit, at least one more of those. A vibe with a single fit tag (zombies, medical) needs only that tag."""
+    strong = {t: w for t, w in r["tags"].items() if w >= vibes.FIT}
+    top = min(strong, key=lambda t: (-strong[t], t.count("-"), t), default=None)
+    if top is None or top not in tags:
+        return False
+    return len(strong) < 2 or any(t in tags for t in strong if t != top)
 
 
 def _read_disk(kind):
@@ -447,6 +613,8 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
     def allowed(item):  # the "never recommend watched" gate: every identity, plus feedback and Trakt hides
         return _gate(item, hidden_ids, seen_keys | blocked_keys)
 
+    fill_ids, base_fits, thin = set(), [], []   # fill-only titles; fits per vibe before any fill; vibes that asked for a fill
+
     def score(item, in_recs=False, related=(), trending=False, watchlist=False, anticipated=False, theaters=False):
         tags = _tags(item)
         affs = [score_aff.get(t, 0.0) for t in tags]
@@ -460,6 +628,12 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
             vhits = tuple(vibes.score(tags, words, [v]) >= vibes.FIT for v in resolved)
             if vibe_on:
                 vibe = vibes.score(tags, words, live)
+        # Only when a fill is in the pool: titles it brought sort after pool titles for a vibe the pool already serves
+        # (4 or more fits), and among the rest the ones that carry more of the vibe's tags come first.
+        late = overlap = 0
+        if fill_ids:
+            late = int(item["ids"]["trakt"] in fill_ids and any(vhits) and all(base_fits[i] >= MIN_ROW for i, h in enumerate(vhits) if h))
+            overlap = sum(1 for r in resolved for t, w in r["tags"].items() if w >= vibes.FIT and t in tags)
 
         fb_score, nearest = 0.5, None
         if fb_on:  # likes pull similar titles up, dislikes push them down
@@ -523,7 +697,7 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
             "score": round(total * 100), "why": why, "breakdown": breakdown,
             "feedback": (fb.get(str(item["ids"]["trakt"])) or {}).get("action"),
             "_genres": _genres(item), "_subs": _subs(item), "_related": related,
-            "_ikeys": _keys(item), "_trending": trending, "_vibe": vibe or 0, "_vhits": vhits, "_aff": aff01,
+            "_ikeys": _keys(item), "_trending": trending, "_vibe": vibe or 0, "_vhits": vhits, "_late": late, "_overlap": overlap, "_aff": aff01,
             "_watchlist": watchlist, "_anticipated": anticipated, "_theaters": theaters,
         }
 
@@ -531,6 +705,8 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
     def add(item, **flags):
         if not allowed(item):
             return
+        if flags.get("fill") and item["ids"]["trakt"] not in pool:
+            fill_ids.add(item["ids"]["trakt"])
         e = pool.setdefault(item["ids"]["trakt"], {"item": item, "in_recs": False, "related": [], "trending": False,
                                                     "watchlist": False, "anticipated": False, "theaters": False})
         for flag in ("in_recs", "trending", "watchlist", "anticipated", "theaters"):
@@ -554,11 +730,27 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
         add(it, theaters=True)
     guard_keys, guard_ids = _guard_identities(data, fb)
     leaked = set()
+    filling = False
     if vibe_on:
-        vocab = Counter(t for e in pool.values() for t in _tags(e["item"]))  # tag -> titles: orders equal-weight tags
-        text_words = set().union(*(_vibe_words(e["item"]) for e in pool.values())) if pool else set()  # never "corrected"
-        resolved[:] = vibes.resolve_all(vibe_text, vibe_chips, vocab, text_words)
-        live = [r for r in resolved if any(vibes.score(_tags(e["item"]), _vibe_words(e["item"]), [r]) >= vibes.FIT for e in pool.values())]
+        def resolve_vibes():
+            vocab = Counter(t for e in pool.values() for t in _tags(e["item"]))  # tag -> titles: orders equal-weight tags
+            text_words = set().union(*(_vibe_words(e["item"]) for e in pool.values())) if pool else set()  # never "corrected"
+            resolved[:] = vibes.resolve_all(vibe_text, vibe_chips, vocab, text_words)
+            return vocab, [sum(vibes.score(_tags(e["item"]), _vibe_words(e["item"]), [r]) >= vibes.FIT for e in pool.values()) for r in resolved]
+        vocab, fits = resolve_vibes()
+        wanted = _fill_tags(resolved, fits, vocab)
+        if wanted:  # a thin vibe: add what is already cached for its tags (through add(), so the gate applies) and queue the rest
+            stored = data.get("fill") or {}
+            before, base_fits = len(pool), list(fits)
+            thin = [r for r, n in zip(resolved, fits) if n < FILL_MIN]
+            for tag in wanted:
+                for it in (stored.get(tag) or {}).get("items", ()):
+                    if any(_fill_fits(_tags(it), r) for r in thin):  # a loosely tagged title does not come in at all
+                        add(it, fill=True)
+            filling = _want_fill(kind, wanted, data)
+            if len(pool) != before:  # recount only: re-resolving would let fill titles' words and tags change how the typed text is read
+                fits = [sum(vibes.score(_tags(e["item"]), _vibe_words(e["item"]), [r]) >= vibes.FIT for e in pool.values()) for r in resolved]
+        live = [r for r, n in zip(resolved, fits) if n]
         vibe_on = bool(live)
         total_w = W_AFFINITY + W_QUALITY + W_SOURCE + (W_VIBE if vibe_on else 0) + (W_FEEDBACK if fb_on else 0)
 
@@ -587,7 +779,7 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
         # the hero is the best vibe match, not the no-vibe list. Only titles that
         # fit at least one vibe; titles that fit every vibe first. No filler when nothing fits.
         row("vibe", "Matches your vibe", "Titles that fit every vibe come first, then those that fit some", "vibe",
-            sorted((r for r in scored if any(r["_vhits"])), key=lambda r: (-sum(r["_vhits"]), -r["_vibe"], -r["score"])))
+            sorted((r for r in scored if any(r["_vhits"])), key=lambda r: (r["_late"], -sum(r["_vhits"]), -r["_vibe"], -r["_overlap"], -r["score"])))
     row("top", "Top picks for you", "Your taste, community ratings and Trakt's own signals, blended", "blend", scored, TOP_PICKS)
     row("watchlist", "From your watchlist", "Titles you saved on Trakt, ranked by how well they fit you", "watchlist",
         [r for r in scored if r["_watchlist"]])
@@ -656,6 +848,8 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
         "hidden": [{"id": int(tid), "title": f["title"], "action": f["action"]}
                    for tid, f in sorted(fb.items(), key=lambda kv: -kv[1]["at"]) if f["action"] in HIDING],
     }
+    if filling:
+        out["filling"] = True  # more titles for a thin vibe are being fetched; ask again in a few seconds
     if include_pool:
         out["pool"] = [_public(r) for r in scored]
     elif not fb_error:  # never memoize a degraded answer

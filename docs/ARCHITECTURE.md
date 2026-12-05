@@ -168,6 +168,7 @@ The UI is one page, `static/index.html`, with no build step. Everything under `s
 |---|---|---|---|
 | user | watched, ratings, watchlist, titles hidden on Trakt | Trakt `last_activities` watermark changed (watched, rated or watchlisted time of the kind) | 6 h |
 | catalog | Trakt recommendations, trending, popular, anticipated, box office (movies) | time | 30 min |
+| fill (optional, on demand) | most-played titles for the tags of vibes with fewer than 20 fits; tag names only, no token, no history; at most 50 titles for 40 tags (see LLD 4.3b) | a thin vibe, or 24 h | 24 h |
 | derived | related titles of seed ratings, cast of top-rated titles, and the filmographies of the top actors at any memory setting ("credits", fetched inside this tier and stored on disk) | seed set changed, or time | 24 h |
 
 Poll interval: `POLL_SECONDS = 60`, per kind, so an idle app makes two watermark calls a minute. Whether that fits Trakt's

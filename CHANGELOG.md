@@ -5,6 +5,19 @@ versions follow [Semantic Versioning](https://semver.org/) for a local app (see 
 Every entry ends with a **Data** line: whether the upgrade resyncs the cache, migrates `feedback.json`, or touches no data.
 The version in the top entry must equal the `VERSION` file (a test enforces this).
 
+## Unreleased
+
+### Added
+- Thin vibes fill in the background: when a vibe has fewer than 20 fitting titles, a worker fetches Trakt's most-played
+  titles for that vibe's strongest tags (at most 3 per vibe; public call, client id only, no token, only tag names from
+  Trakt's own list are sent) and caches at most 50 titles for each of 40 tags. They enter the pool through the same
+  seen/hidden gate and leak guard. `/api/recs` gains `filling: true` while a fetch is pending; with no thin vibe the
+  response is unchanged. "zombies", "sports", "christmas", "musical", "medical" and "talk show" shows now fill a row.
+  A fetched title joins a vibe only if it carries the vibe's top tag plus one more strong tag (when the vibe has two or more);
+  pool titles stay ahead of fetched ones when the pool already has 4 or more fits; vibes led by `talk-show`, `musical` or `medical-drama` are never fetched (too loose); fetched
+  rows without a valid slug or a numeric vote count are skipped; at most 30 requests per 10 minutes.
+  **Data:** none to migrate; the cache gains an optional `fill` key (state version unchanged).
+
 ## [0.10.0] - 2026-12-06
 
 Vibe understanding: the vibe box now reads moods, phrases, subjects, formats, situations and several vibes at once, and the page
