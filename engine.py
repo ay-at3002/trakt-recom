@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import feedback
+import vibes
 import trakt
 
 KINDS = {"shows": "show", "movies": "movie"}
@@ -44,7 +45,6 @@ PEOPLE_TITLES = 40
 TOP_PICKS, ROW_SIZE, MIN_ROW = 12, 20, 4
 MEMORY = [("1 month", 30), ("3 months", 90), ("1 year", 365), ("3 years", 1095), ("Lifetime", 36500)]
 
-STOP = set("the a an and or of to in on with for is are was be it its that this who as at by from his her their into out about".split())
 
 _cache = {}
 _locks = {k: threading.Lock() for k in KINDS}  # shows and movies sync concurrently
@@ -78,6 +78,10 @@ def _subs(item):
     return {t.lower() for t in item.get("subgenres") or []}
 
 
+def _vibe_words(item):
+    return vibes.words(" ".join([item.get("title") or "", item.get("tagline") or "", item.get("overview") or ""]))
+
+
 def _tags(item):
     return _genres(item) | _subs(item)
 
@@ -89,10 +93,6 @@ def _keys(item):
     if title and item.get("year"):
         keys.add(f"title:{title}|{item['year']}")
     return keys
-
-
-def _tokens(text):
-    return {w for w in re.findall(r"[a-z]+", text.lower()) if len(w) > 2 and w not in STOP}
 
 
 def _jaccard(a, b):
@@ -368,16 +368,6 @@ def top_people(data, halflife_days, now):
 
 # ---- scoring and rows ----------------------------------------------------
 
-def _vibe_score(item, tags, chips, words):
-    parts = []
-    if chips:
-        parts.append(sum(1 for c in chips if c in tags) / len(chips))
-    if words:
-        blob = _tokens(" ".join([item.get("title") or "", item.get("tagline") or "", item.get("overview") or ""]) + " " + " ".join(tags))
-        parts.append(len(words & blob) / len(words))
-    return sum(parts) / len(parts) if parts else None
-
-
 def _shares(terms):
     """Integer percentage shares of the weighted score terms that sum to exactly 100 (largest remainder);
     all zero when there is nothing to share."""
@@ -443,8 +433,11 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
     blocked_keys = set()  # titles the user hid on Trakt itself
     for it in data.get("hidden_trakt", []):
         blocked_keys |= _keys(it)
-    chips, words = {c.lower() for c in vibe_chips}, _tokens(vibe_text)
-    vibe_on, fb_on = bool(chips or words), bool(fb)
+    vibe_on, fb_on = bool(vibes.split_vibes(vibe_text, vibe_chips)), bool(fb)
+    live = []      # the resolved vibes that match at least one candidate; only these weigh on the score
+    resolved = []  # filled once the candidate pool (and so the tag vocabulary) is known
+    # `vibe_on` below turns off again if no typed vibe matches any candidate: an unknown vibe ("xyzzy") must not add
+    # weight to the denominator and so deflate every score.
     total_w = W_AFFINITY + W_QUALITY + W_SOURCE + (W_VIBE if vibe_on else 0) + (W_FEEDBACK if fb_on else 0)
     # (tags, signed weight, title) per feedback item, for direct title-to-title similarity
     fb_items = [(set(f["tags"]), FEEDBACK_SIGNAL[f["action"]] * _decay(datetime.fromtimestamp(f["at"], timezone.utc), now, halflife_days), f["title"])
@@ -460,7 +453,12 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
         votes = item.get("votes") or 0
         quality = _quality(item)
         source = 0.5 * in_recs + 0.5 * bool(related)
-        vibe = _vibe_score(item, tags, chips, words) if vibe_on else None
+        vibe, vhits = None, ()
+        if resolved:
+            words = _vibe_words(item)
+            vhits = tuple(vibes.score(tags, words, [v]) >= vibes.FIT for v in resolved)
+            if vibe_on:
+                vibe = vibes.score(tags, words, live)
 
         fb_score, nearest = 0.5, None
         if fb_on:  # likes pull similar titles up, dislikes push them down
@@ -500,8 +498,9 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
             why.append(f"Similar to {title}" + (f" (you rated it {rating})" if rating else ""))
         if in_recs:
             why.append("Trakt recommends it for you")
-        if vibe_on and vibe:
-            why.append(f"Vibe match {round(vibe * 100)}%")
+        if vibe_on and any(vhits):
+            fits = [v["text"] for v, hit in zip(resolved, vhits) if hit]
+            why.append("Fits your vibe: " + ", ".join(fits) if len(resolved) > 1 else f"Vibe match {round(vibe * 100)}%")
         if watchlist:
             why.insert(0, "On your Trakt watchlist")
         if theaters:
@@ -523,7 +522,7 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
             "score": round(total * 100), "why": why, "breakdown": breakdown,
             "feedback": (fb.get(str(item["ids"]["trakt"])) or {}).get("action"),
             "_genres": _genres(item), "_subs": _subs(item), "_related": related,
-            "_ikeys": _keys(item), "_trending": trending, "_vibe": vibe or 0, "_aff": aff01,
+            "_ikeys": _keys(item), "_trending": trending, "_vibe": vibe or 0, "_vhits": vhits, "_aff": aff01,
             "_watchlist": watchlist, "_anticipated": anticipated, "_theaters": theaters,
         }
 
@@ -554,6 +553,12 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
         add(it, theaters=True)
     guard_keys, guard_ids = _guard_identities(data, fb)
     leaked = set()
+    if vibe_on:
+        vocab = set().union(*(_tags(e["item"]) for e in pool.values())) if pool else set()
+        resolved[:] = vibes.resolve_all(vibe_text, vibe_chips, vocab)
+        live = [r for r in resolved if any(vibes.score(_tags(e["item"]), _vibe_words(e["item"]), [r]) >= vibes.FIT for e in pool.values())]
+        vibe_on = bool(live)
+        total_w = W_AFFINITY + W_QUALITY + W_SOURCE + (W_VIBE if vibe_on else 0) + (W_FEEDBACK if fb_on else 0)
 
     def leaks(c):  # c is a scored candidate; _ikeys came from its source item, so every id matches, not just the trakt id
         bad = c["id"] in guard_ids or bool(c["_ikeys"] & guard_keys)
@@ -575,10 +580,13 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
         used.update(i["id"] for i in picked)
         rows.append({"id": rid, "title": title, "subtitle": subtitle, "strategy": strategy, "items": [_public(i) for i in picked]})
 
+    if resolved:
+        # Built before the top picks so those cannot take every fitting title and leave the row empty, and shown first so
+        # the hero is the best vibe match, not the no-vibe list. Only titles that
+        # fit at least one vibe; titles that fit every vibe first. No filler when nothing fits.
+        row("vibe", "Matches your vibe", "Titles that fit every vibe come first, then those that fit some", "vibe",
+            sorted((r for r in scored if any(r["_vhits"])), key=lambda r: (-sum(r["_vhits"]), -r["_vibe"], -r["score"])))
     row("top", "Top picks for you", "Your taste, community ratings and Trakt's own signals, blended", "blend", scored, TOP_PICKS)
-    if vibe_on:
-        row("vibe", "Matches your vibe", "Ranked by how closely each title fits what you typed or tagged", "vibe",
-            sorted(scored, key=lambda r: (-r["_vibe"], -r["score"])))
     row("watchlist", "From your watchlist", "Titles you saved on Trakt, ranked by how well they fit you", "watchlist",
         [r for r in scored if r["_watchlist"]])
     for seed, rating, _ in data["related"]:
@@ -615,7 +623,7 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
                 it["overview"] = it["overview"][:120]
 
     # ---- recommendation health metrics ----
-    picks = rows[0]["items"] if rows else []
+    picks = next((r["items"] for r in rows if r["id"] == "top"), [])
     pairs = [(a, b) for i, a in enumerate(picks) for b in picks[i + 1:]]
     in_rows = {g for r in rows for it in r["items"] for g in it["tags"]}
     wanted = [g for g, a in sorted(affinity.items(), key=lambda kv: -kv[1]) if a > 0][:10]
@@ -641,6 +649,8 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
             "watched": len(data["watched"]), "rated": len(data["ratings"]),
         },
         "chips": [t for t, _ in sorted(counts.items(), key=lambda kv: -kv[1])[:24]],
+        # how each vibe was read and how many unseen titles fit it, so the UI can explain itself and never show filler
+        "vibe": vibes.summary(resolved, [sum(1 for r in scored if r["_vhits"][i]) for i in range(len(resolved))]),
         "hidden": [{"id": int(tid), "title": f["title"], "action": f["action"]}
                    for tid, f in sorted(fb.items(), key=lambda kv: -kv[1]["at"]) if f["action"] in HIDING],
     }

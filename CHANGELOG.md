@@ -5,6 +5,44 @@ versions follow [Semantic Versioning](https://semver.org/) for a local app (see 
 Every entry ends with a **Data** line: whether the upgrade resyncs the cache, migrates `feedback.json`, or touches no data.
 The version in the top entry must equal the `VERSION` file (a test enforces this).
 
+## Unreleased
+
+### Added
+- Vibe understanding. The vibe box takes several vibes separated by commas (also `;`, `/`, `+`, `|` and the word "and"), up to 6
+  with the chips. Each vibe is read as a mood ("scary" -> horror and its sub-genres, "feel good" -> iyashikei, slice-of-life,
+  ...), an exact Trakt tag ("dark comedy" -> `dark-comedy`), an adjacent-word phrase, a plural ("zombies" -> `zombie`) or part of
+  a tag, with a keyword fallback on title, tagline and overview. `vibes.py` holds the mood lexicon and the pure functions.
+- `/api/recs` returns a top-level `vibe` list: for each vibe, the text, the tags it was read as, any plain keywords and how many
+  unseen titles fit it, so the page can show what was understood.
+- Why-text "Fits your vibe: a, b" names the vibes a title fits when there are several.
+- `tests/test_vibes.py`.
+
+### Changed
+- The vibe score is the mean over vibes of the title's best match, not a word overlap, and the "Matches your vibe" row lists only
+  titles that fit at least one vibe (those fitting more vibes first) and is omitted below 4. It no longer pads with zero-score titles.
+  "scary" used to match nothing because tags say `horror`, and "feel good" matched "good" in random overviews.
+
+### Fixed (vibe)
+- The vibe row is built before the top picks, so top picks can no longer take every fitting title: whenever 4 or more titles fit
+  a vibe there is a row (and it is shown first, so the hero is the best vibe match; with no live vibe top picks stay first).
+- "-ies" plurals: `vibes.words` and unknown-word keywords keep both readings (city/cities, zombie/zombies), so "zombies" matches.
+- Broad genres (drama, comedy, crime, science-fiction, mystery, thriller) in the mood lexicon now sit below the fit threshold unless
+  the genre is the mood, so "sad" no longer fits most dramas. A test keeps every mood under about 40% of a realistic pool.
+- A vibe that matches no candidate ("xyzzy") no longer adds weight to the score denominator; scores equal those with no vibe.
+  It is still listed with 0 matches.
+- Filler words (movies, shows, film) are dropped before matching, so "scary movies" is one vibe, not a second empty one.
+- Vibes typed with spaces and no separator ("scary feel good") are split into vibes, longest tag or phrase first, instead of being
+  read as one vibe from the first word only.
+- Tags with "and" in them ("sword and sorcery") are protected from the split on "and".
+
+### Fixed (tooling)
+- The pre-commit hook no longer touches the real repo: git runs hooks with `GIT_DIR` and `GIT_INDEX_FILE` set, and the release
+  tests' temp-repo git calls inherited them (this flipped `core.bare`). Tests and `bin/check` now strip `GIT_*` for test runs.
+- `bin/check` compiles `vibes.py` and finds `.env` in the main worktree, so commits made in a linked worktree get the client-ID scan.
+
+### Data
+- No data touched: the cache and `feedback.json` are unchanged.
+
 ## [0.9.0] - 2026-11-14
 
 First tracked version: everything that exists today, summarised. Pre-release; `1.0.0` follows once the release gates pass.
