@@ -44,6 +44,7 @@ shows how each vibe was read.
 
 ### Fixed
 - A vibe no longer lets wrong titles in through one broad tag (found by a title-level audit): "heist" listed every crime title, "documentary" biopics, "meditative" crime dramas, "dreamy" horror and war films, "hopeful" teen and action films. A specific tag that is also a mood word now fits only its own titles; its related tags still show and rank, below the fit line, and broad genres are never merged into it. "documentary" has its own mood; "children" and "cartoon" still mean family and animation. A vibe whose tags are rare in the pool ("meditative" on movies today) now says nothing fits instead of listing unrelated titles. Title-level fit on 12 audited vibes 0.55 -> 0.70 (QA).
+- The "You tend to skip" taste tags are no longer displaced by the page layout (a CSS fix).
 - Moods that carried the wrong tags: "hopeful" no longer leads with sports, "meditative" with slow-burn-romance, "dreamy" with
   children and family. Broad genres sit below the fit threshold unless the genre is the mood, so "sad" no longer fits most dramas.
 - "scary" used to match nothing and "feel good" matched "good" in random overviews. Filler (movies, shows, film) is dropped, "-ies"
