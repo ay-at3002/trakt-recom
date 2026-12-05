@@ -388,8 +388,13 @@ class SpecificReadTest(unittest.TestCase):
     def test_a_word_that_is_a_tag_never_pulls_in_another_broad_genre_at_fit(self):
         vocab = vibes.KNOWN_TAGS | vibes.BROAD_GENRES
         for word in sorted(w for w in vibes.LEXICON if w in vocab):
-            extra = (self.at_fit(word, vocab) & vibes.BROAD_GENRES) - {word}
+            extra = (self.at_fit(word, vocab) & vibes.BROAD_GENRES) - {word, vibes.SAME_AS.get(word)}
             self.assertEqual(extra, set(), word)  # "heist" once pulled in crime at 1.0 (every crime title fit)
+
+    def test_children_and_cartoon_still_mean_family_and_animation(self):
+        vocab = vibes.KNOWN_TAGS | vibes.BROAD_GENRES
+        self.assertIn("family", self.at_fit("children", vocab))
+        self.assertIn("animation", self.at_fit("cartoon", vocab))
 
     def test_heist_fits_only_heist_titles(self):
         vocab = vibes.KNOWN_TAGS | {"crime"}

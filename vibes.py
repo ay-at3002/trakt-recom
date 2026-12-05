@@ -22,6 +22,7 @@ GENRE_MOOD_CAP = 3    # a genre tag typed as a word ("romance") adds only its mo
 GENRE_WORDS = frozenset("action adventure anime comedy crime documentary fantasy horror mystery romance thriller war".split())
 BROAD_GENRES = frozenset("""action adventure animation comedy crime documentary drama family fantasy horror mystery romance
     science-fiction thriller""".split())  # never merged into a specific vibe: they would make every such title fit
+SAME_AS = {"children": "family", "cartoon": "animation"}  # a word that names a broad genre in other words keeps it
 RELATED = 0.45        # a specific tag's related tags ("spy" -> undercover) show and rank, but stay below FIT
 NO_PART = frozenset("post one man making eve based".split())  # tag parts too generic to match alone
 NO_SPREAD = frozenset({"women-s-prison"})  # niche tags a family never pulls in ("prison" does not mean this)
@@ -402,8 +403,8 @@ def _mood_of(word, vocab):
     entry = LEXICON[word]
     if word not in vocab:
         return entry["tags"], entry["keywords"]
-    mood = {t: w for t, w in entry["tags"].items() if t == word or t not in BROAD_GENRES}
-    if word in GENRE_WORDS:
+    mood = {t: w for t, w in entry["tags"].items() if t in (word, SAME_AS.get(word)) or t not in BROAD_GENRES}
+    if word in GENRE_WORDS or word in SAME_AS:
         return _strongest(mood, GENRE_MOOD_CAP), entry["keywords"]
     return {t: w * RELATED for t, w in mood.items() if t != word}, ()  # scaled, so the mood's order is kept
 

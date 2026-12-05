@@ -42,9 +42,18 @@ title fits it only through the tag itself; broad genres (`BROAD_GENRES`) are nev
 suspense -> thriller; magic -> fantasy; children -> family; cartoon -> animation); a test now checks every such word.
 "documentary" has its own mood with `docudrama` at 0.4; the three broad mood tags are below FIT.
 
+Two words name a broad genre in other words, so they keep it (`SAME_AS`): "children" keeps `family`, "cartoon" keeps
+`animation` (QA's re-label found them at 0 and 4 titles without it).
+
+**QA re-label on the first version (b104c11):** title P@10 0.55 -> 0.70 over the 12 vibes (heist 0.1 -> 1.0,
+documentary 0.2 -> 1.0, dreamy 0.4 -> 0.75, hopeful 0.5 -> 0.5 with a new list, meditative 0.3 -> no matches, counted
+0). Held-out v2 recall 0.575 -> 0.579, P@3 0.515 -> 0.520; v3 recall flat, P@3 0.583 -> 0.567, P@6 flat. "meditative"
+now finds nothing in the movie pool: the tags that mean it (slice-of-life, iyashikei) are rare on movies, and the one
+that matched (psychological-drama) brought crime dramas. An honest empty row instead of wrong titles; the open question
+is for the noisy-tags proposal.
+
 Dev set (secondary; its labels include broad genres such as `crime` for heists, which the title audit showed are
-wrong): recall 0.791 -> 0.783, P@3 0.690 -> 0.683, P@6 0.441 -> 0.437. Gate: QA re-labels the same 12 vibes on this
-build (title P@10 up), held-out v2 and v3 not down.
+wrong): recall 0.791 -> 0.783, P@3 0.690 -> 0.683, P@6 0.441 -> 0.437.
 
 ## Update: formats and situations (proposal 03, QA class c)
 

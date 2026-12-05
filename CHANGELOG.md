@@ -13,7 +13,8 @@ The version in the top entry must equal the `VERSION` file (a test enforces this
   "meditative" crime dramas (`psychological-drama`), "dreamy" horror and war films (`surreal`), "hopeful" teen and
   action films (`coming-of-age`). A specific tag that is also a mood word now fits only its own titles; its related
   tags still show and rank, below the fit line; broad genres are never merged into it. "documentary" has its own mood,
-  and the three broad mood tags are below the fit line. **Data:** none.
+  and the three broad mood tags are below the fit line. "children" and "cartoon" still mean family and animation.
+  Title-level fit on 12 audited vibes: 0.55 -> 0.70 (QA). **Data:** none.
 
 ### Added
 - Vibe formats and situations (proposal 03, QA class c): 20 hand-written entries map a kind of programme ("standup",
