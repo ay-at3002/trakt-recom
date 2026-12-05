@@ -227,8 +227,10 @@
         </label>
         <div class="vibe-read">
           <template x-if="vibeInfo.length"><div><template x-for="v in vibeInfo" :key="v.text"><p x-text="vibeLine(v)"></p></template></div></template>
+          <p x-show="fillLine" x-text="fillLine"></p>
         </div>
         <p class="sr-only" role="status" x-text="vibeSay"></p>
+        <p class="sr-only" role="status" x-text="fillSay"></p>
         </div>
         <div class="memory">
           <label for="memory">Taste memory</label>
