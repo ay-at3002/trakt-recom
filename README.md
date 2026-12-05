@@ -46,7 +46,7 @@ Contributing.
 
 ![Vibe box with the text "scary" re-ranking the rows](docs/images/vibe-scary.png)
 
-*A vibe in action: typing `scary` expands to related tags and re-ranks the rows, adding a Vibe share to the match.*
+*A vibe in action: typing `scary` shows how it was read (haunting, horror, possession and more) under the box, puts a "Matches your vibe" row first and adds a Vibe share to the match.*
 
 <img src="docs/images/for-you-mobile.png" alt="Recom on a 375 px wide phone screen" width="280">
 
