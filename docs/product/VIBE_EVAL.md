@@ -14,7 +14,20 @@ fantasy at 0.71); it costs 5 to 10 s to start and 1.6 to 3 GB of memory; and the
 unresolved terms are typos that `difflib` fixes in the stdlib, and most of the others are words a human adds to the lexicon in a
 minute.
 
-## Update: frequency tie-break and catalogue words (proposal 02, first part)
+## Update: synonym table from a local embedding model (proposal 01, first batch)
+
+`tools/build_vibe_synonyms.py` embeds the hand-written aliases and 256 candidate words (from 321 hand-written in
+`tools/vibe_words.txt`; the rest are words the lexicon or tags already understand) with BAAI/bge-small-en-v1.5 (MIT,
+revision 5c38ec7c, safetensors sha256 3c9f3166...e21ad, transformers 5.2.0, torch 2.14.1, offline). A word maps to its
+nearest alias when cosine >= 0.80 and it beats the best alias of any other mood by >= 0.03. 59 of 256 map; the build is
+reproducible (same sha256 on two runs). The app reads only `vibe_synonyms.json` with the standard library.
+
+Precision gate: QA reviews all 59 mappings blind (scores and target aliases hidden); at most 5% may be wrong, else the
+thresholds go up. DS's own spot check: no offensive pairs; two doubtful (downbeat -> offbeat, cursed -> grim). Looser
+thresholds (0.78 / 0.015) would add 24 words with about 4 wrong (17%), so they were not used.
+
+Recall: the dev set does not use these words, so it is unchanged (0.775). Held-out: QA measures; that is the headline.
+
 
 Equal-weight tags are ordered by how many catalogue titles carry them (then general before specific, then lexicon order),
 and a word found in any candidate's title, tagline or overview is never typo-corrected. The evaluation now passes
