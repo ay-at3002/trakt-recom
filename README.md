@@ -125,7 +125,8 @@ SIL OFL 1.1; see `static/notices.txt`).
 Trakt's rules still apply to anyone running it. Each user registers their own Trakt API app and uses it for personal,
 non-commercial use (Trakt Terms of Use section 5 and the API Use Policy). The repo holds no Trakt data, posters or artwork:
 `cache/` is git-ignored and test fixtures are synthetic. Do not commit or redistribute cached Trakt data or images, and do not use
-the Trakt logo or trade dress as Recom's identity. The name "Recom for Trakt" only says which service it works with.
+the Trakt logo as Recom's identity. The name "Recom for Trakt" only says which service it works with. The UI's Trakt-like colour
+scheme is an open trade-dress question (see `docs/product/COMPLIANCE.md`).
 
 ## Troubleshooting
 
