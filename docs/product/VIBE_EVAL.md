@@ -14,6 +14,29 @@ fantasy at 0.71); it costs 5 to 10 s to start and 1.6 to 3 GB of memory; and the
 unresolved terms are typos that `difflib` fixes in the stdlib, and most of the others are words a human adds to the lexicon in a
 minute.
 
+## Update: typo tolerance and lexicon gaps (vibes.py only)
+
+| group | terms | resolved | recall before | recall after | precision before | precision after |
+|---|---|---|---|---|---|---|
+| all | 42 | 30 -> **42** | 0.522 | **0.781** | 0.406 | 0.531 |
+| mood | 10 | 10 -> 10 | 0.658 | 0.708 | 0.550 | 0.583 |
+| phrase | 6 | 4 -> 6 | 0.569 | 0.792 | 0.500 | 0.611 |
+| multi | 6 | 6 -> 6 | 0.750 | 0.792 | 0.311 | 0.325 |
+| plural | 3 | 3 -> 3 | 0.778 | 0.778 | 0.722 | 0.722 |
+| typo | 3 | 0 -> 3 | 0.000 | 0.778 | 0.000 | 0.333 |
+| oov | 14 | 7 -> 14 | 0.364 | 0.825 | 0.323 | 0.550 |
+
+What changed: (1) a `difflib` pass reads a misspelt word of 5+ letters, not understood already, as the closest lexicon word
+or tag word with the same first letter (ratio >= 0.84), so "scarf", "funy" and "xyzzy" stay as they are; (2) "but" splits
+vibes like "and"; (3) moods for pirates, cooking/baking, whimsical, unsettling, witty banter, cutthroat, revenge, friendship,
+campy and "romantic comedy", plus "edge of your seat", "binge worthy" and "uplifting" (now inspiring, not cozy); (4) tags
+that tie in weight keep the lexicon's order in the summary, so "scary" shows `horror` first, not `haunting`.
+
+**These numbers are optimistic.** The new entries were written while looking at this set's failures, so this set no longer
+measures generalisation. QA's held-out set (about 15 terms the team has not seen) is the honest number; QA reports it on
+the PR. Still missing: "romantik comedie" reads "comedie" as "comedic" (both comedy), so the two words are not joined into
+the "romantic comedy" phrase.
+
 ## Method
 
 `tests/data/vibe_eval.json`: 42 hand-written terms with the Trakt tags a good answer should include (generic labels, no

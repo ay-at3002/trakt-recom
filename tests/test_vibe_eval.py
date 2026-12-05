@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from support import clean_env  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-RECALL_FLOOR = 0.50  # baseline when the set was written: 0.522 over 42 terms. Raise it when vibes.py improves.
+RECALL_FLOOR = 0.75  # 0.522 when the set was written; 0.781 after typo tolerance and the lexicon gaps. Raise it as vibes.py improves.
 DATA = json.loads((ROOT / "tests" / "data" / "vibe_eval.json").read_text())
 
 

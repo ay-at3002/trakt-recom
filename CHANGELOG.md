@@ -8,6 +8,11 @@ The version in the top entry must equal the `VERSION` file (a test enforces this
 ## Unreleased
 
 ### Added
+- Vibe typo tolerance and lexicon gaps. A misspelt word of 5+ letters is read as the nearest known word ("sceary" ->
+  scary, `difflib`, no model); "but" separates vibes like "and"; new moods for pirates, cooking and baking, whimsical,
+  unsettling, witty banter, cutthroat, revenge, friendship, campy and romantic comedy; "edge of your seat" and "binge worthy"
+  resolve; "uplifting" now means inspiring. Tags that tie in weight are shown in lexicon order, so "scary" shows `horror` first.
+  `bin/vibe-eval` recall 0.522 -> 0.781 on the team's own set; the test floor is now 0.75. **Data:** none.
 - `bin/vibe-eval` and `tests/data/vibe_eval.json`: an offline evaluation of vibe understanding (42 labelled terms; recall and
   precision of the top 6 tags, terms that resolve to nothing) with a test that holds a recall floor. `bin/vibe-eval-laya` is a
   research probe for the optional Laya classifier; findings and a no-go for request-time use are in `docs/product/VIBE_EVAL.md`.
