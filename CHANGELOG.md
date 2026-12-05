@@ -8,11 +8,14 @@ The version in the top entry must equal the `VERSION` file (a test enforces this
 ## Unreleased
 
 ### Added
-- Vibe typo tolerance and lexicon gaps. A misspelt word of 5+ letters is read as the nearest known word ("sceary" ->
-  scary, `difflib`, no model); "but" separates vibes like "and"; new moods for pirates, cooking and baking, whimsical,
+- Vibe typo tolerance and lexicon gaps. A word one typo away from a known word is read as that word (Damerau-Levenshtein
+  distance 1, same first letter; a swap from 5 letters, "scray" -> scary; an added, dropped or changed letter from 6, "horor"
+  -> horror; no model); "but" separates vibes like "and"; new moods for pirates, cooking and baking, whimsical,
   unsettling, witty banter, cutthroat, revenge, friendship, campy and romantic comedy; "edge of your seat" and "binge worthy"
   resolve; "uplifting" now means inspiring. Tags that tie in weight are shown in lexicon order, so "scary" shows `horror` first.
-  `bin/vibe-eval` recall 0.522 -> 0.781 on the team's own set; the test floor is now 0.75. **Data:** none.
+  Vibe results no longer depend on Python's hash seed (tag order was set order).
+  Held-out recall (QA's set, the headline): 0.467 -> 0.517 with the first typo pass, re-score pending. Team dev set: 0.522 ->
+  0.781, mostly from lexicon entries written for those terms; the test floor is now 0.75. **Data:** none.
 - `bin/vibe-eval` and `tests/data/vibe_eval.json`: an offline evaluation of vibe understanding (42 labelled terms; recall and
   precision of the top 6 tags, terms that resolve to nothing) with a test that holds a recall floor. `bin/vibe-eval-laya` is a
   research probe for the optional Laya classifier; findings and a no-go for request-time use are in `docs/product/VIBE_EVAL.md`.

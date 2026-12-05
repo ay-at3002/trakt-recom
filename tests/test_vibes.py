@@ -232,19 +232,32 @@ class TypoAndGapTest(unittest.TestCase):
         self.assertEqual(vibes._correct("sceary", known), "scary")
         self.assertEqual(vibes._correct("thrillar", known), "thriller")
         self.assertEqual(vibes._correct("romantik", known), "romantic")
+        for typo, word in {"scray": "scary", "horrer": "horror", "comdey": "comedy", "scarey": "scary",
+                           "horor": "horror", "thriler": "thriller", "dramma": "drama"}.items():
+            self.assertEqual(vibes._correct(typo, known | {"drama"}), word, typo)  # swap, change, add, drop
         self.assertEqual(vibes.split_vibes("sceary"), ["scary"])
         r = vibes.resolve_all("sceary, funy", [], VOCAB)
         self.assertIn("horror", r[0]["tags"])
 
     def test_typo_correction_leaves_real_and_short_words_alone(self):
         known = vibes.KNOWN_TAGS
-        for w in ("scarf", "xyzzy", "plugh", "funy", "noir", "scary", "zombies", "something"):
+        for w in ("scarf", "silence", "schooled", "alite", "skart", "xyzzy", "plugh", "funy", "noir", "scary", "zombies",
+                  "something"):
             self.assertEqual(vibes._correct(w, known), w, w)  # too short, too far, or already understood
         self.assertEqual(vibes.resolve_all("xyzzy plugh", [], VOCAB)[0]["keywords"], ["plugh", "xyzzy"])
 
     def test_summary_breaks_weight_ties_in_lexicon_order(self):
         r = vibes.resolve_all("scary", [], vibes.KNOWN_TAGS)
         self.assertEqual(vibes.summary(r, [0])[0]["tags"][0], "horror")  # not "haunting", which sorts first by name
+
+    def test_typo_kind_is_damerau_levenshtein_distance_one(self):
+        self.assertEqual(vibes._typo_kind("scray", "scary"), "swap")
+        self.assertEqual(vibes._typo_kind("horrer", "horror"), "edit")
+        self.assertEqual(vibes._typo_kind("horor", "horror"), "edit")
+        self.assertEqual(vibes._typo_kind("horror", "horor"), "edit")
+        self.assertIsNone(vibes._typo_kind("silence", "science"))  # two edits
+        self.assertIsNone(vibes._typo_kind("scary", "scary"))
+        self.assertIsNone(vibes._typo_kind("ab", "abcd"))
 
     def test_but_separates_vibes_like_and(self):
         self.assertEqual(vibes.split_vibes("eerie but warm"), ["eerie", "warm"])

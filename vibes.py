@@ -8,15 +8,14 @@ title, tagline and overview. A resolved tag also pulls in its family ("horror" -
 A title's score for one vibe is the best weight among its tags (or KEYWORD_HIT for a keyword in its text). Its overall
 vibe score is the mean over vibes, so titles that fit every vibe rank first. Pure functions, standard library only.
 """
-import difflib
 import re
 
 KEYWORD_HIT = 0.5     # a vibe word found only in the overview counts for less than a matching tag
 FAMILY = 0.9          # "horror" -> "folk-horror": nearly as good as the tag itself
 PART = 0.7            # a word that is one part of a tag: "robot" -> "giant-robot"
 MAX_VIBES = 6
-TYPO_CUTOFF = 0.84   # similarity needed to read a misspelt word as a known one (difflib ratio)
-MIN_TYPO_LEN = 5      # shorter words are never "corrected": "scarf" is not "scary"
+TYPO_SWAP_LEN = 5     # an adjacent swap is a typo from 5 letters: "scray" -> "scary"
+TYPO_EDIT_LEN = 6     # one letter added, dropped or changed only from 6 (longer word): "scarf" is not "scary"
 FIT = 0.5             # a title "fits" a vibe at this weight or more (rows, counts, why-text)
 
 FILLER = set("""a an the and or of to in on with for something some show shows series movie movies film films tv
@@ -218,16 +217,38 @@ def _knows(w, known):
         len(forms[0]) > 2 and any(f in t.split("-") for f in forms for t in known))
 
 
+def _typo_kind(a, b):
+    """"swap" when b is a with two adjacent letters swapped, "edit" when one letter is added, dropped or changed,
+    else None: Damerau-Levenshtein distance 1, spelled out."""
+    if a == b or abs(len(a) - len(b)) > 1:
+        return None
+    if len(a) == len(b):
+        diff = [i for i in range(len(a)) if a[i] != b[i]]
+        if len(diff) == 1:
+            return "edit"
+        if len(diff) == 2 and diff[1] == diff[0] + 1 and a[diff[0]] == b[diff[1]] and a[diff[1]] == b[diff[0]]:
+            return "swap"
+        return None
+    short, long_ = (a, b) if len(a) < len(b) else (b, a)
+    i = next((k for k in range(len(short)) if short[k] != long_[k]), len(short))
+    return "edit" if short[i:] == long_[i + 1:] else None
+
+
 def _correct(w, known):
-    """A misspelt word -> the closest word we know ("sceary" -> "scary", "thrillar" -> "thriller"), else the word itself.
-    Only words of MIN_TYPO_LEN letters or more that start with the same letter and are not understood already; the
-    pool is the lexicon's one-word aliases and the words inside tags. Standard library `difflib`, no model."""
-    if len(w) < MIN_TYPO_LEN or w in FILLER or not w.isalpha() or _knows(w, known):
+    """A misspelt word -> the known word one typo away ("scray" -> "scary", "horor" -> "horror"), else the word itself.
+    One typo = Damerau-Levenshtein distance 1, same first letter, and long enough that a real word is unlikely to be
+    one typo from another: TYPO_SWAP_LEN letters for a swap, TYPO_EDIT_LEN (the longer word) for anything else. Words
+    already understood are never changed. The pool is the lexicon's one-word aliases (tried first) and the words inside
+    tags. Pure stdlib, no model."""
+    if len(w) < TYPO_SWAP_LEN or w in FILLER or not w.isalpha() or _knows(w, known):
         return w
-    pool = {a for a in LEXICON if "-" not in a and a[0] == w[0] and len(a) >= MIN_TYPO_LEN}
-    pool |= {p for t in known for p in t.split("-") if p[:1] == w[0] and len(p) >= MIN_TYPO_LEN}
-    near = difflib.get_close_matches(w, sorted(pool), n=1, cutoff=TYPO_CUTOFF)
-    return near[0] if near else w
+    aliases = sorted(a for a in LEXICON if "-" not in a and a[:1] == w[0])
+    parts = sorted({p for t in known for p in t.split("-") if p[:1] == w[0]} - set(aliases))
+    for cand in aliases + parts:
+        kind = _typo_kind(w, cand)
+        if kind == "swap" and len(w) >= TYPO_SWAP_LEN or kind == "edit" and max(len(w), len(cand)) >= TYPO_EDIT_LEN:
+            return cand
+    return w
 
 
 def _protect_tags(text, known):
@@ -292,6 +313,7 @@ def _merge(into, tags, scale=1.0):
 def resolve(vibe, vocab):
     """One vibe -> {"text", "tags": {tag: weight}, "keywords": [...]}. `vocab` is the set of tags in the catalogue."""
     tags, keywords = {}, set()
+    ordered = sorted(vocab)  # tag order (and so the summary's tie-break) must not depend on the hash seed
     hyph = vibe.replace(" ", "-")
     if hyph in vocab:
         tags[hyph] = 1.0
@@ -319,7 +341,7 @@ def resolve(vibe, vocab):
                 if cand in LEXICON:
                     _merge(tags, LEXICON[cand]["tags"]); keywords |= set(LEXICON[cand]["keywords"]); hit = True
             if not hit:
-                parts = {t: PART for t in vocab if len(s) > 2 and any(f in t.split("-") for f in forms)}
+                parts = {t: PART for t in ordered if len(s) > 2 and any(f in t.split("-") for f in forms)}
                 if parts:
                     _merge(tags, parts); hit = True
             if not hit and len(s) > 2:
@@ -328,7 +350,7 @@ def resolve(vibe, vocab):
     for t, w in list(tags.items()):  # family: "horror" -> "folk-horror", "comedy" -> "buddy-comedy"
         if w < 0.8:  # only strong tags spread, so "sad" (drama 0.5) does not pull in every *-drama
             continue
-        for v in vocab:
+        for v in ordered:
             if v != t and t in v.split("-") and "-" not in t:
                 tags[v] = max(tags.get(v, 0.0), w * FAMILY)
     return {"text": vibe, "tags": tags, "keywords": sorted(keywords)}

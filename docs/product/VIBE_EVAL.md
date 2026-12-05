@@ -16,6 +16,13 @@ minute.
 
 ## Update: typo tolerance and lexicon gaps (vibes.py only)
 
+**Headline: QA's held-out set** (about 15 terms the team has not seen): recall 0.467 -> 0.517 (+0.05), measured by QA on
+the first version of this change (difflib typo pass). Re-score of the final version pending. The dev-set gain below is much
+larger because most of it comes from lexicon entries written for the dev terms themselves: lexicon growth, not
+generalisation.
+
+Dev set (secondary):
+
 | group | terms | resolved | recall before | recall after | precision before | precision after |
 |---|---|---|---|---|---|---|
 | all | 42 | 30 -> **42** | 0.522 | **0.781** | 0.406 | 0.531 |
@@ -26,11 +33,19 @@ minute.
 | typo | 3 | 0 -> 3 | 0.000 | 0.778 | 0.000 | 0.333 |
 | oov | 14 | 7 -> 14 | 0.364 | 0.825 | 0.323 | 0.550 |
 
-What changed: (1) a `difflib` pass reads a misspelt word of 5+ letters, not understood already, as the closest lexicon word
-or tag word with the same first letter (ratio >= 0.84), so "scarf", "funy" and "xyzzy" stay as they are; (2) "but" splits
+What changed: (1) a word one typo from a lexicon or tag word is read as that word: Damerau-Levenshtein distance 1, same
+first letter, an adjacent swap from 5 letters ("scray" -> scary), an added, dropped or changed letter only when the longer
+word has 6+ ("horor" -> horror, "dramma" -> drama); words already understood are never changed, so "scarf", "silence",
+"funy" and "xyzzy" stay. A first version used `difflib` ratio >= 0.84; QA showed it missed common typos of short words
+("scray", "horrer", "comdey" score 0.80 to 0.83) and corrected real words ("silence" -> science). On a random 20,000 words
+of 5 to 10 letters from the system dictionary, the distance-1 rule changes 76 (0.4%) vs 138 (0.7%) for difflib; most are
+rare words ("beking" -> baking), a few are real misreads ("banner" -> banter, "stone" -> stoner, "slinging" -> singing); (2) "but" splits
 vibes like "and"; (3) moods for pirates, cooking/baking, whimsical, unsettling, witty banter, cutthroat, revenge, friendship,
 campy and "romantic comedy", plus "edge of your seat", "binge worthy" and "uplifting" (now inspiring, not cozy); (4) tags
-that tie in weight keep the lexicon's order in the summary, so "scary" shows `horror` first, not `haunting`.
+that tie in weight keep the lexicon's order in the summary, so "scary" shows `horror` first, not `haunting`; (5) family
+and tag-part lookups walk the vocabulary in sorted order. Before, they walked a set, so with the new tie-break the tags shown
+(and recall: 0.773 or 0.781) depended on Python's hash seed; that is why QA and the team saw different numbers. A test now
+runs the evaluation under six hash seeds and requires identical output.
 
 **These numbers are optimistic.** The new entries were written while looking at this set's failures, so this set no longer
 measures generalisation. QA's held-out set (about 15 terms the team has not seen) is the honest number; QA reports it on
