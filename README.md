@@ -141,6 +141,13 @@ What contacts the network:
 - **`api.trakt.tv`**, from the Python server only: your history, ratings, watchlist, Trakt's recommendations and
   related titles, search text you type in the header search box, and the OAuth token exchange. Requests carry your
   client id and your access token. Recom only reads from Trakt; the only POSTs it sends are OAuth token calls.
+  One more request shape is public and tokenless: when a vibe has fewer than 20 fitting titles, a background worker asks
+  Trakt for `/{shows|movies}/played/all?genres=<tag>` (or `subgenres=<tag>`), `limit=100`, for that vibe's strongest tags
+  (at most 3 per vibe, at most 6 per run). Only a tag name from Trakt's own tag list is ever sent: the words you typed, your
+  history and your token never leave the machine on this path. The answer is cached in `cache/` as `fill`, kept to the
+  50 best-voted titles for each of at most 40 tags (least recently used tags drop out) and refreshed after 24 hours, which
+  keeps it a few hundred rows rather than a browsable catalogue. Fill titles pass the same seen/hidden gate and leak guard
+  as every other candidate. `/api/recs` carries `filling: true` while a fetch is pending.
 - **`trakt.tv`**, from your browser: the OAuth sign-in page when you choose Connect Trakt, and any link you click
   (Open on Trakt, your profile, actor pages), which opens in a new tab.
 - **Trakt's poster and artwork CDN** (`*.trakt.tv`), from your browser: poster, fanart and logo images. The page's

@@ -8,6 +8,14 @@ The version in the top entry must equal the `VERSION` file (a test enforces this
 ## Unreleased
 
 ### Added
+- Thin vibes fill in the background: when a vibe has fewer than 20 fitting titles, a worker fetches Trakt's most-played
+  titles for that vibe's strongest tags (at most 3 per vibe; public call, client id only, no token, only tag names from
+  Trakt's own list are sent) and caches at most 50 titles for each of 40 tags. They enter the pool through the same
+  seen/hidden gate and leak guard. `/api/recs` gains `filling: true` while a fetch is pending; with no thin vibe the
+  response is unchanged. "zombies", "sports", "christmas", "musical", "medical" and "talk show" shows now fill a row.
+  **Data:** none to migrate; the cache gains an optional `fill` key (state version unchanged).
+
+### Added
 - Vibe formats and situations (proposal 03, QA class c): 20 hand-written entries map a kind of programme ("standup",
   "sketch show", "nature documentary", "travel show", "concert", "cartoons for adults", "dating show") or a situation
   ("date night", "rainy day", "late night", "lazy sunday", "sleepover", "family movie night", "girls night in", "comfort
