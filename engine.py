@@ -365,12 +365,13 @@ def _fill_tags(resolved, fits, vocab):
 
 
 def _fill_fits(tags, r):
-    """Whether a fetched title really belongs to vibe `r`: it carries the vibe's top tag and, when the vibe has more than
-    one tag, at least one more of them. One loose tag (a panel show tagged talk-show) is not enough."""
-    top = min((t for t, w in r["tags"].items() if w >= vibes.FIT), key=lambda t: (-r["tags"][t], t.count("-"), t), default=None)
+    """Whether a fetched title really belongs to vibe `r`: it carries the vibe's top tag and, when the vibe has two or more
+    tags that count as a fit, at least one more of those. A vibe with a single fit tag (zombies, medical) needs only that tag."""
+    strong = {t: w for t, w in r["tags"].items() if w >= vibes.FIT}
+    top = min(strong, key=lambda t: (-strong[t], t.count("-"), t), default=None)
     if top is None or top not in tags:
         return False
-    return len(r["tags"]) < 2 or any(t in tags for t in r["tags"] if t != top)
+    return len(strong) < 2 or any(t in tags for t in strong if t != top)
 
 
 def _read_disk(kind):
@@ -627,7 +628,7 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
         late = overlap = 0
         if fill_ids:
             late = int(item["ids"]["trakt"] in fill_ids and any(vhits) and all(base_fits[i] >= MIN_ROW for i, h in enumerate(vhits) if h))
-            overlap = sum(1 for r in resolved for t in r["tags"] if t in tags)
+            overlap = sum(1 for r in resolved for t, w in r["tags"].items() if w >= vibes.FIT and t in tags)
 
         fb_score, nearest = 0.5, None
         if fb_on:  # likes pull similar titles up, dislikes push them down

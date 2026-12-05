@@ -150,8 +150,8 @@ What contacts the network:
   as every other candidate. `/api/recs` carries `filling: true` while a fetch is pending. Trakt can see which tag was
   requested (and, as with every call, your IP address and client id), so a vibe's tag names are the only thing this path
   discloses. At most 30 such requests go out per 10 minutes, and the `talk-show` tag is never fetched (too noisy).
-  A fetched title joins a vibe only if it carries the vibe's top tag and, when the vibe has several tags, one more of
-  them; when the pool already holds 4 or more fits for the vibe, pool titles are listed before fetched ones.
+  A fetched title joins a vibe only if it carries the vibe's top tag and, when the vibe has two or more strong tags,
+  one more of them; when the pool already holds 4 or more fits for the vibe, pool titles are listed before fetched ones.
 - **`trakt.tv`**, from your browser: the OAuth sign-in page when you choose Connect Trakt, and any link you click
   (Open on Trakt, your profile, actor pages), which opens in a new tab.
 - **Trakt's poster and artwork CDN** (`*.trakt.tv`), from your browser: poster, fanart and logo images. The page's

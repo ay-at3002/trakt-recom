@@ -128,22 +128,29 @@ class FillTest(unittest.TestCase):
     def christmas(self, n, start, subs, rating=7.5):
         return [item(start + i, f"Xmas {start + i}", subs=subs, rating=rating) for i in range(n)]
 
-    def test_a_fill_title_needs_the_top_tag_and_one_more_of_the_vibes_tags(self):
-        self.served["christmas"] = (self.christmas(8, 3000, ("christmas", "holiday"))      # fits
+    def test_a_fill_title_needs_the_top_tag_and_when_there_are_several_one_more_fit_tag(self):
+        self.served["christmas"] = (self.christmas(8, 3000, ("christmas", "christmas-eve"))      # fits
                                     + self.christmas(8, 3100, ("christmas",))              # one loose tag only
-                                    + self.christmas(8, 3200, ("holiday",)))               # no top tag
-        self.served["christmas-eve"] = self.christmas(8, 3300, ("christmas-eve", "holiday"))   # no top tag
+                                    + self.christmas(8, 3200, ("holiday",))                # no top tag
+                                    + self.christmas(8, 3400, ("christmas", "holiday")))   # the second tag is below the fit line
+        self.served["christmas-eve"] = self.christmas(8, 3300, ("christmas-eve", "christmas-thriller"))   # no top tag
         first = self.recommend(self.state(), "christmas", include_pool=True)
         after = self.recommend(engine._cache["shows"], "christmas", include_pool=True)
         self.assertEqual(after["vibe"][0]["matches"], 8)
         shown = {i["title"] for i in after["pool"]}
         self.assertTrue({f"Xmas {i}" for i in range(3000, 3008)} <= shown)
-        self.assertFalse(shown & {f"Xmas {i}" for i in list(range(3100, 3108)) + list(range(3200, 3208)) + list(range(3300, 3308))})
+        self.assertFalse(shown & {f"Xmas {i}" for i in list(range(3100, 3108)) + list(range(3200, 3208)) + list(range(3300, 3308)) + list(range(3400, 3408))})
         self.assertTrue(first["filling"])
 
+    def test_a_single_fit_tag_vibe_needs_only_that_tag(self):
+        # "zombies" has one fit tag: a title carrying just `zombie` qualifies even though the vibe lists no other tag
+        self.served["zombie"] = zombies(25)
+        self.recommend(self.state(zombies(3, start=900)), "zombies")
+        self.assertEqual(self.recommend(engine._cache["shows"], "zombies")["vibe"][0]["matches"], 28)
+
     def test_fill_titles_with_more_of_the_vibes_tags_come_first(self):
-        weak = self.christmas(6, 3000, ("christmas", "holiday"), rating=9.0)
-        strong = self.christmas(6, 3100, ("christmas", "holiday", "christmas-eve"), rating=6.0)
+        weak = self.christmas(6, 3000, ("christmas", "christmas-eve"), rating=9.0)
+        strong = self.christmas(6, 3100, ("christmas", "christmas-eve", "christmas-thriller"), rating=6.0)
         self.served["christmas"] = weak + strong
         self.recommend(self.state(), "christmas")
         row = self.vibe_row(self.recommend(engine._cache["shows"], "christmas"))

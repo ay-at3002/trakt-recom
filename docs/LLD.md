@@ -243,8 +243,8 @@ The normal pool has only what Trakt recommends, relates, trends and lists as pop
   old fill. Tags are validated against `TAG_SLUG`; `genres=` is used for slugs in `TRAKT_GENRES`, else `subgenres=`.
 - **Use.** `recommend` adds cached fill items of the thin vibes' tags **only through `add()`**, so they pass the gate; the leak guard
   covers them as any candidate. A fill item is offered to `add()` only if `_fill_fits` holds for a thin vibe: it carries the vibe's
-  top tag (strongest tag at `FIT` or more) and, when the vibe has more than one tag, at least one more. A single-tag vibe ("zombies",
-  "medical") therefore has no second-tag check. Fill-only titles are remembered (`fill_ids`); when the base pool already had
+  top tag (strongest tag at `FIT` or more) and, when the vibe has two or more tags at `FIT` or more, at least one more of those. A vibe
+  with a single fit tag ("zombies", "medical", "heist") has no second-tag check. Fill-only titles are remembered (`fill_ids`); when the base pool already had
   `MIN_ROW` or more fits for every vibe a title fits, the vibe row lists it after the pool titles (`_late`), and otherwise ties are
   broken by how many of the vibes' tags a title carries (`_overlap`); both terms are 0 when no fill title is in the pool, so every other
   answer is unchanged. `FILL_SKIP` (`talk-show`) is never requested. A fetched row needs an `ids.trakt`, a `str` slug matching
