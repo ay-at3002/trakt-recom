@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import engine  # noqa: E402
 import feedback  # noqa: E402
 import trakt  # noqa: E402
-from support import item, make_state, reset_engine_state  # noqa: E402
+from support import clean_env, item, make_state, reset_engine_state  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 PARTS = ("consensus", "taste", "source", "vibe", "feedback")
@@ -326,14 +326,15 @@ class BinScriptsTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_recom(self, *cmd, backup_dir=None):
-        env = {**os.environ, "RECOM_BACKUP_DIR": str(backup_dir or self.backups)}
+        env = clean_env(RECOM_BACKUP_DIR=str(backup_dir or self.backups))
         return subprocess.run(["sh", str(self.repo / "bin" / "recom"), *cmd], capture_output=True, text=True, env=env, timeout=30)
 
     def run_check(self, mode, cwd=None):
-        return subprocess.run(["sh", str(self.repo / "bin" / "check"), mode], capture_output=True, text=True, cwd=cwd or self.repo, timeout=60)
+        cwd = cwd or self.repo
+        return subprocess.run(["sh", str(cwd / "bin" / "check"), mode], capture_output=True, text=True, cwd=cwd, timeout=60, env=clean_env())
 
     def git(self, *args):
-        return subprocess.run(["git", *args], cwd=self.repo, capture_output=True, text=True, check=True)
+        return subprocess.run(["git", *args], cwd=self.repo, capture_output=True, text=True, check=True, env=clean_env())
 
     def test_backup_is_private_outside_the_repo_and_keeps_five(self):
         (self.repo / "feedback.json").write_text(json.dumps({"version": 1, "shows": {}}))
@@ -486,6 +487,44 @@ class BinScriptsTest(unittest.TestCase):
             self.assertIn("FAIL: the staged diff contains", r.stdout, label)
             self.git("rm", "-q", "--cached", "leak.py")
 
+    def test_secrets_guard_reads_the_client_id_from_the_main_worktree(self):
+        # A linked worktree has no .env; delegated commits there must still be scanned for the client ID.
+        self.init_git()
+        (self.repo / ".env").write_text("TRAKT_CLIENT_ID=abc123clientidvalue\n")
+        (self.repo / "ok.txt").write_text("ok\n")
+        self.git("add", "ok.txt", "bin", ".gitignore", "VERSION", "feedback.py")
+        self.git("commit", "-q", "-m", "base")
+        wt = Path(self.tmp.name) / "linked"
+        self.git("worktree", "add", "-q", str(wt), "-b", "side")
+        self.assertFalse((wt / ".env").exists())
+        (wt / "leak.py").write_text("id = 'abc123clientidvalue'\n")
+        subprocess.run(["git", "add", "leak.py"], cwd=wt, check=True, env=clean_env())
+        r = self.run_check("secrets", cwd=wt)
+        self.assertNotEqual(r.returncode, 0, r.stdout)
+        self.assertIn("client ID", r.stdout)
+        subprocess.run(["git", "rm", "-q", "--cached", "leak.py"], cwd=wt, check=True, env=clean_env())
+        (wt / "leak.py").write_text("fine = 1\n")
+        subprocess.run(["git", "add", "leak.py"], cwd=wt, check=True, env=clean_env())
+        self.assertEqual(self.run_check("secrets", cwd=wt).returncode, 0)
+
+    def test_clean_env_drops_every_git_variable(self):
+        os.environ["GIT_DIR"], os.environ["GIT_INDEX_FILE"] = "/nonexistent/.git", "/nonexistent/index"
+        self.addCleanup(os.environ.pop, "GIT_DIR", None)
+        self.addCleanup(os.environ.pop, "GIT_INDEX_FILE", None)
+        env = clean_env(X="1")
+        self.assertFalse([k for k in env if k.startswith("GIT_")])
+        self.assertEqual(env["X"], "1")
+
+    def test_check_scripts_strip_git_env_for_test_runs(self):
+        # The hook leak: GIT_DIR set by git must not reach the test runs, or temp-repo tests act on the real repo.
+        text = (ROOT / "bin" / "check").read_text()
+        self.assertIn("nogit python3 -B -m unittest", text)
+        self.assertIn("nogit node --test", text)
+        line = next(l for l in text.splitlines() if l.startswith("nogit()"))
+        r = subprocess.run(["sh", "-c", line + "\nGIT_DIR=/x GIT_INDEX_FILE=/y nogit sh -c 'env | grep -c ^GIT_ || true'"],
+                           capture_output=True, text=True, env=clean_env())
+        self.assertEqual(r.stdout.strip(), "0", r.stderr)
+
     def test_readme_freshness_warns_but_does_not_fail(self):
         self.init_git()
         (self.repo / "app.py").write_text("x = 1\n")
@@ -528,9 +567,9 @@ class BinScriptsTest(unittest.TestCase):
         self.init_git()
         for name in (".run/recom.pid", ".run/recom.log", "tokens.json", "tokens.json.tmp", "feedback.json", "feedback.json.tmp",
                      "feedback.json.v1.bak", "cache/shows.json", "cache/shows.tmp", ".env", ".env.local", "server.pem"):
-            r = subprocess.run(["git", "check-ignore", "-q", name], cwd=self.repo)
+            r = subprocess.run(["git", "check-ignore", "-q", name], cwd=self.repo, env=clean_env())
             self.assertEqual(r.returncode, 0, f"{name} must be git-ignored")
-        r = subprocess.run(["git", "check-ignore", "-q", ".env.example"], cwd=self.repo)
+        r = subprocess.run(["git", "check-ignore", "-q", ".env.example"], cwd=self.repo, env=clean_env())
         self.assertNotEqual(r.returncode, 0, ".env.example is meant to be committable")
 
 
