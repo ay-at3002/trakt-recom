@@ -146,7 +146,10 @@ class FillTest(unittest.TestCase):
         # "zombies" has one fit tag: a title carrying just `zombie` qualifies even though the vibe lists no other tag
         self.served["zombie"] = zombies(25)
         self.recommend(self.state(zombies(3, start=900)), "zombies")
-        self.assertEqual(self.recommend(engine._cache["shows"], "zombies")["vibe"][0]["matches"], 28)
+        res = self.recommend(engine._cache["shows"], "zombies", include_pool=True)
+        self.assertEqual(res["vibe"][0]["matches"], 28)
+        self.assertTrue(any(i["title"] == "Zombie 0" for i in res["pool"]), "a title carrying only `zombie` is in the pool")
+        self.assertEqual(len(self.vibe_row(res)["items"]), engine.ROW_SIZE, "and the vibe row is full")
 
     def test_fill_titles_with_more_of_the_vibes_tags_come_first(self):
         weak = self.christmas(6, 3000, ("christmas", "christmas-eve"), rating=9.0)
