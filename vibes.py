@@ -17,6 +17,12 @@ MAX_VIBES = 6
 TYPO_SWAP_LEN = 5     # an adjacent swap is a typo from 5 letters: "scray" -> "scary"
 TYPO_EDIT_LEN = 6     # one letter added, dropped or changed only from 6 (longer word): "scarf" is not "scary"
 GENRE_MOOD_CAP = 3    # a genre tag typed as a word ("romance") adds only its mood's 3 strongest tags (precision)
+# Only these broad genre words get their mood's tags on top of the tag itself. A specific tag that is also a mood word
+# ("heist", "spy", "detective") stays on its own tag: merging its mood once made "heist" mean every crime title.
+GENRE_WORDS = frozenset("action adventure anime comedy crime documentary fantasy horror mystery romance thriller war".split())
+BROAD_GENRES = frozenset("""action adventure animation comedy crime documentary drama family fantasy horror mystery romance
+    science-fiction thriller""".split())  # never merged into a specific vibe: they would make every such title fit
+RELATED = 0.45        # a specific tag's related tags ("spy" -> undercover) show and rank, but stay below FIT
 NO_PART = frozenset("post one man making eve based".split())  # tag parts too generic to match alone
 NO_SPREAD = frozenset({"women-s-prison"})  # niche tags a family never pulls in ("prison" does not mean this)
 FIT = 0.5             # a title "fits" a vibe at this weight or more (rows, counts, why-text)
@@ -124,7 +130,10 @@ _MOODS = [
     _m("crime criminal gangster mob mafia heist robbery underworld", {
         "crime": 1, "organized-crime": 1, "gangster": 1, "mafia": 1, "yakuza": 1, "heist": 1, "drug-crime": 0.9,
         "neo-noir": 0.7, "police-procedural": 0.6, "crime-investigation": 0.7, "true-crime": 0.6, "undercover": 0.8}),
-    _m("true-story real based-on-true-story factual real-life documentary documentaries docuseries", {
+    _m("documentary documentaries docuseries docu", {  # documentaries first; dramatised true stories below FIT
+        "documentary": 1, "biographical-documentary": 0.9, "science-documentary": 0.9, "crime-documentary": 0.8,
+        "music-documentary": 0.8, "historical-documentary": 0.8, "docudrama": 0.4}),
+    _m("true-story real based-on-true-story factual real-life", {
         "docudrama": 1, "true-crime": 0.9, "documentary": 0.9, "biographical-documentary": 1, "crime-documentary": 0.9,
         "history": 0.7, "music-documentary": 0.8, "science-documentary": 0.8}),
     _m("political politics conspiracy power", {
@@ -135,14 +144,14 @@ _MOODS = [
         "family-drama": 0.5, "mountaineering": 0.5, "boxing": 0.5, "slice-of-life": 0.4, "iyashikei": 0.4,
         "superhero": 0.4}),
     _m("hopeful heartening optimistic encouraging life-affirming", {
-        "coming-of-age": 0.8, "slice-of-life": 0.8, "dramedy": 0.7, "iyashikei": 0.6, "family-drama": 0.6, "romcom": 0.5,
-        "docudrama": 0.4, "sports-drama": 0.4}),
+        "slice-of-life": 0.8, "dramedy": 0.7, "iyashikei": 0.6, "family-drama": 0.5, "romcom": 0.5,
+        "coming-of-age": 0.4, "sports-drama": 0.4}),  # coming-of-age alone let in Mean Girls and Furiosa
     _m("meditative contemplative quiet reflective introspective thoughtful pensive", {
-        "slice-of-life": 0.8, "psychological-drama": 0.8, "iyashikei": 0.7, "family-drama": 0.5, "neo-western": 0.5,
-        "magic-realism": 0.4, "historical-drama": 0.4}),
+        "slice-of-life": 0.8, "iyashikei": 0.7, "neo-western": 0.5, "magic-realism": 0.5, "family-drama": 0.4,
+        "psychological-drama": 0.4, "historical-drama": 0.3}),  # psychological-drama alone let in crime dramas
     _m("dreamy dreamlike ethereal hypnotic hazy", {
-        "magic-realism": 1, "surreal": 0.9, "romantic-fantasy": 0.7, "fairy-tale": 0.5, "psychological-drama": 0.4,
-        "slow-burn-romance": 0.4}),
+        "magic-realism": 1, "romantic-fantasy": 0.7, "fairy-tale": 0.6, "surreal": 0.4, "slow-burn-romance": 0.4,
+        "psychological-drama": 0.3}),  # surreal alone let in horror and war films
     _m("war wartime warfare battlefield", {
         "war": 1, "military": 0.8, "combat": 0.6, "historical-epic": 0.6, "historical-drama": 0.5}),
     _m("anime", {
@@ -384,6 +393,21 @@ def split_vibes(text, chips=(), known=None, keep=frozenset()):
     return out[:MAX_VIBES]
 
 
+def _mood_of(word, vocab):
+    """The tags a lexicon word adds: its whole mood for a mood word, the 3 strongest for a broad genre word that is
+    also a tag ("romance"), and for a specific tag that is also a mood word ("heist") only related tags below FIT, so a
+    title fits it through the tag itself. Broad genres are never added (except the word itself)."""
+    if word not in LEXICON:
+        return {}, ()
+    entry = LEXICON[word]
+    if word not in vocab:
+        return entry["tags"], entry["keywords"]
+    mood = {t: w for t, w in entry["tags"].items() if t == word or t not in BROAD_GENRES}
+    if word in GENRE_WORDS:
+        return _strongest(mood, GENRE_MOOD_CAP), entry["keywords"]
+    return {t: w * RELATED for t, w in mood.items() if t != word}, ()  # scaled, so the mood's order is kept
+
+
 def _strongest(tags, n):
     """The n heaviest tags of a mood, ties in lexicon order."""
     return dict(sorted(tags.items(), key=lambda kv: -kv[1])[:n])
@@ -406,10 +430,9 @@ def resolve(vibe, vocab, keep=frozenset(), freq=None):
         if hyph in vocab:
             tags[hyph] = 1.0
             exact.add(hyph)
-        if hyph in LEXICON:  # a tag that is also a mood word ("romance", "mystery") gets the mood's tags too, as it
-            mood = LEXICON[hyph]["tags"]   # does inside a longer vibe; a genre tag only its strongest few (precision)
-            _merge(tags, _strongest(mood, GENRE_MOOD_CAP) if hyph in vocab else mood)
-            keywords |= set(LEXICON[hyph]["keywords"])
+        mood, kws = _mood_of(hyph, vocab)  # see _mood_of: same rule on every path
+        _merge(tags, mood)
+        keywords |= set(kws)
     else:
         words = [_correct(w, vocab, keep) for w in vibe.replace("-", " ").split() if w not in FILLER]
         # adjacent word pairs first, so "feel good", "true story" and "slow burn" resolve as phrases
@@ -429,9 +452,9 @@ def resolve(vibe, vocab, keep=frozenset(), freq=None):
                 if cand in vocab:
                     tags[cand] = max(tags.get(cand, 0.0), 1.0); hit = True; exact.add(cand)
                 if cand in LEXICON:
-                    mood = LEXICON[cand]["tags"]
-                    _merge(tags, _strongest(mood, GENRE_MOOD_CAP) if cand in vocab else mood)
-                    keywords |= set(LEXICON[cand]["keywords"]); hit = True
+                    mood, kws = _mood_of(cand, vocab)
+                    _merge(tags, mood)
+                    keywords |= set(kws); hit = True
             if not hit:
                 parts = {t: PART for t in ordered if len(s) > 2 and any(f in t.split("-") for f in forms if f not in NO_PART)}
                 if parts:

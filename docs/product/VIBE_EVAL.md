@@ -27,6 +27,25 @@ Two limits of `bin/vibe-eval` (the dev set): it does not pass `text_words`, so t
 is covered only by unit tests (one of them engine-level); and it orders equal-weight tags by `tag_counts` from Trakt's
 public lists, while the app orders them by the counts of its own candidate pool, so the tags the app shows can differ.
 
+## Update: title-level audit and specific reads
+
+QA labelled the top 10 titles of the vibe row for 12 vibes (movies): P@10 0.55, 54 titles not fit. 35 of the 54 came
+from the vibe being read too broadly through ONE tag at FIT or more: heist -> `crime` (a regression from the genre-word
+mood merge), documentary -> `docudrama`, meditative -> `psychological-drama`, dreamy -> `surreal`, hopeful ->
+`coming-of-age`. 19 came from noisy or conflicting title tags (a matching problem, next proposal), and a few from too
+few candidates (Backend).
+
+Fix: a broad genre word ("romance", "crime", "action", ...) still adds its mood's 3 strongest tags; a specific tag that
+is also a mood word ("heist", "spy", "detective") adds its mood's related tags scaled to 0.45 x weight, below FIT, so a
+title fits it only through the tag itself; broad genres (`BROAD_GENRES`) are never merged into another word. On main,
+10 words broke that rule (heist, gangster, mafia -> crime; detective -> mystery; haunting, nightmare -> horror;
+suspense -> thriller; magic -> fantasy; children -> family; cartoon -> animation); a test now checks every such word.
+"documentary" has its own mood with `docudrama` at 0.4; the three broad mood tags are below FIT.
+
+Dev set (secondary; its labels include broad genres such as `crime` for heists, which the title audit showed are
+wrong): recall 0.791 -> 0.783, P@3 0.690 -> 0.683, P@6 0.441 -> 0.437. Gate: QA re-labels the same 12 vibes on this
+build (title P@10 up), held-out v2 and v3 not down.
+
 ## Update: formats and situations (proposal 03, QA class c)
 
 20 hand-written lexicon entries (code, no data file, no loader; approved by the COO in that form): 7 formats (standup,

@@ -319,7 +319,7 @@ class MoodRepairTest(unittest.TestCase):
 
     def test_everyday_mood_words_resolve(self):
         cases = {"nervous": "thriller", "lonely": "tragedy", "fun": "comedy", "calm": "slice-of-life", "sinister": "horror",
-                 "gloomy": "tragedy", "anime": "shounen", "war": "military", "documentary": "docudrama"}
+                 "gloomy": "tragedy", "anime": "shounen", "war": "military", "documentary": "biographical-documentary"}
         for word, tag in cases.items():
             self.assertIn(tag, vibes.resolve_all(word, [], vibes.KNOWN_TAGS)[0]["tags"], word)
 
@@ -378,6 +378,30 @@ class FormatSituationTest(unittest.TestCase):
         vocab = vibes.KNOWN_TAGS | {"crime-documentary", "family-drama", "documentary", "family"}
         self.assertNotIn("crime-documentary", vibes.resolve_all("wildlife", [], vocab)[0]["tags"])
         self.assertNotIn("family-drama", vibes.resolve_all("family movie night", [], vocab)[0]["tags"])
+
+
+class SpecificReadTest(unittest.TestCase):
+    """The title audit: a vibe let in wrong titles through ONE broad tag at FIT or more."""
+    def at_fit(self, text, vocab=vibes.KNOWN_TAGS):
+        return {t for r in vibes.resolve_all(text, [], vocab) for t, w in r["tags"].items() if w >= vibes.FIT}
+
+    def test_a_word_that_is_a_tag_never_pulls_in_another_broad_genre_at_fit(self):
+        vocab = vibes.KNOWN_TAGS | vibes.BROAD_GENRES
+        for word in sorted(w for w in vibes.LEXICON if w in vocab):
+            extra = (self.at_fit(word, vocab) & vibes.BROAD_GENRES) - {word}
+            self.assertEqual(extra, set(), word)  # "heist" once pulled in crime at 1.0 (every crime title fit)
+
+    def test_heist_fits_only_heist_titles(self):
+        vocab = vibes.KNOWN_TAGS | {"crime"}
+        self.assertEqual(self.at_fit("heist", vocab), {"heist"})
+        self.assertIn("organized-crime", vibes.resolve_all("heist", [], vocab)[0]["tags"])  # still shown, below FIT
+
+    def test_documentary_meditative_dreamy_hopeful_do_not_fit_on_one_broad_tag(self):
+        doc = vibes.summary(vibes.resolve_all("documentary", [], vibes.KNOWN_TAGS), [0])[0]["tags"]
+        self.assertEqual(doc[0], "documentary")
+        self.assertNotIn("docudrama", self.at_fit("documentary"))
+        for text, tag in {"meditative": "psychological-drama", "dreamy": "surreal", "hopeful": "coming-of-age"}.items():
+            self.assertNotIn(tag, self.at_fit(text), text)
 
 
 class SummaryTest(unittest.TestCase):
