@@ -11,7 +11,7 @@ The version in the top entry must equal the `VERSION` file (a test enforces this
 - Vibe moods that carried the wrong tags: "hopeful" no longer leads with sports and boxing, "meditative" no longer
   leads with slow-burn-romance, "dreamy" no longer reads as children and family; each now has its own mood. A genre word
   that is also a mood word ("romance", "mystery", "action") now gets the mood's tags when typed on its own, as it already
-  did inside a longer vibe ("romance" now includes `romcom` and `romantic-drama`). About 80 everyday mood words join
+  did inside a longer vibe ("romance" now includes `romcom` and `romantic-drama`). 113 new mood words, mostly everyday ones, join
   existing moods ("nervous" -> tense, "lonely" -> sad, "calm" -> cozy), plus new moods for war and anime and
   "documentary" for true stories. **Data:** none.
 
