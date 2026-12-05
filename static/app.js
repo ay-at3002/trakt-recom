@@ -1,4 +1,5 @@
 const MEMORY_DAYS = [30, 90, 365, 1095, 36500];
+const API_HEADERS = { "X-Recom": "1" };   // every /api/* request carries it; the server rejects requests without it
 const MEMORY_LABELS = ["1 month", "3 months", "1 year", "3 years", "Lifetime"];
 const INSIGHT_IDS = ["i-taste", "i-glance", "i-rating", "i-decades", "i-lang", "i-activity", "i-health", "i-quality", "i-fresh"];
 
@@ -96,7 +97,7 @@ function app() {
       this.error = "";
       try {
         let r = !retry && window.__status ? await window.__status : null;   // started in <head>
-        if (!r) r = await fetch("/api/status");
+        if (!r) r = await fetch("/api/status", { headers: API_HEADERS });
         this.auth = (await r.json()).loggedIn;
       } catch {
         this.auth = null;
@@ -242,7 +243,7 @@ function app() {
         // first load: reuse the request started in <head> when it asked for the same thing
         const pre = window.__recs && window.__recsKey === qs.toString() ? await window.__recs : null;
         window.__recs = null;
-        const r = pre || await fetch("/api/recs?" + qs, { signal: ctrl.signal });
+        const r = pre || await fetch("/api/recs?" + qs, { signal: ctrl.signal, headers: API_HEADERS });
         if (ctrl.signal.aborted) return;
         if (r.status === 401) { this.auth = false; return; }
         const res = await r.json();
@@ -265,7 +266,7 @@ function app() {
       const qs = new URLSearchParams({ kind: this.kind, halflife: MEMORY_DAYS[this.memoryIdx] });
       this.loadingInsights = true; this.error = "";
       try {
-        const r = await fetch("/api/insights?" + qs, { signal: ctrl.signal });
+        const r = await fetch("/api/insights?" + qs, { signal: ctrl.signal, headers: API_HEADERS });
         if (r.status === 401) { this.auth = false; return; }
         const res = await r.json();
         if (!r.ok) throw new Error(res.error || "Request failed");
@@ -285,7 +286,7 @@ function app() {
       if (q.length < 2) { this.sRes = []; this.sResQ = ""; this.sOpen = false; this.sLoading = false; return; }
       const ctrl = this.sCtrl = new AbortController(); this.sLoading = true; this.sOpen = true;
       try {
-        const r = await fetch("/api/search?q=" + encodeURIComponent(q) + "&halflife=" + MEMORY_DAYS[this.memoryIdx], { signal: ctrl.signal });
+        const r = await fetch("/api/search?q=" + encodeURIComponent(q) + "&halflife=" + MEMORY_DAYS[this.memoryIdx], { signal: ctrl.signal, headers: API_HEADERS });
         if (r.status === 401) { this.auth = false; return; }
         const res = await r.json();
         if (!r.ok) throw new Error(res.error || "Search failed");
@@ -372,7 +373,7 @@ function app() {
     // ---- feedback ----
     async send(it, action, kind = this.kind) {
       const r = await fetch("/api/feedback", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json", ...API_HEADERS },
         body: JSON.stringify({ kind, id: it.id, action, tags: it.tags || [], title: it.title }),
       });
       if (!r.ok) throw new Error("Couldn't save feedback");

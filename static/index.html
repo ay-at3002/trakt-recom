@@ -19,9 +19,9 @@
     var kind = JSON.parse(localStorage.getItem("kind") || '"shows"'); if (kind !== "shows" && kind !== "movies") kind = "shows";
     var mi = JSON.parse(localStorage.getItem("memoryIdx") || "2");
     var days = [30, 90, 365, 1095, 36500][mi] || 365;
-    window.__status = fetch("/api/status").catch(function () { return null; });
+    window.__status = fetch("/api/status", { headers: { "X-Recom": "1" } }).catch(function () { return null; });
     window.__recsKey = "kind=" + encodeURIComponent(kind) + "&halflife=" + days + "&vibe=&chips=";
-    window.__recs = fetch("/api/recs?" + window.__recsKey).catch(function () { return null; });
+    window.__recs = fetch("/api/recs?" + window.__recsKey, { headers: { "X-Recom": "1" } }).catch(function () { return null; });
   } catch (e) {}
 </script>
 <link rel="preload" href="/static/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>

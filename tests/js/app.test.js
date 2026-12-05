@@ -170,6 +170,21 @@ test("load builds the query from the current selection and applies the response"
   assert.equal(h.app.error, "");
 });
 
+test("every request to /api/* carries the X-Recom header", async () => {
+  const body = { rows: [], profile: {}, hidden: [], chips: [], profile_url: null, results: [] };
+  const h = loadAppRealLoad(async () => ({ json: async () => body }));
+  h.app.sq = "dune"; h.app.auth = true;
+  await h.app.boot(true);           // /api/status
+  await h.app.load();               // /api/recs
+  await h.app.loadInsights();       // /api/insights
+  await h.app.search();             // /api/search
+  await h.app.send({ id: 1, tags: [], title: "T" }, "like");   // /api/feedback
+  const urls = h.fetchLog.map((f) => new URL("http://x" + f.url).pathname).sort();
+  assert.deepEqual(urls, ["/api/feedback", "/api/insights", "/api/recs", "/api/search", "/api/status"]);
+  for (const f of h.fetchLog) assert.equal(f.init.headers["X-Recom"], "1", f.url);
+  assert.equal(h.fetchLog.find((f) => f.url === "/api/feedback").init.headers["Content-Type"], "application/json");
+});
+
 test("load maps a 401 to the login screen and errors to a readable message", async () => {
   let h = loadAppRealLoad(async () => ({ ok: false, status: 401, json: async () => ({ error: "login" }) }));
   h.app.auth = true;

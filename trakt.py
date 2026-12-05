@@ -48,6 +48,16 @@ def client_id():
     raise RuntimeError("TRAKT_CLIENT_ID missing from .env")
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Never follow a redirect: urllib would re-send the Authorization and trakt-api-key headers to the new location.
+    The API does not redirect in normal use, so a 3xx surfaces as an HTTPError."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_opener = urllib.request.build_opener(_NoRedirect)
+
+
 def call(path, body=None, token=None, timeout=30):
     """Return (response headers, parsed JSON)."""
     headers = {
@@ -62,7 +72,7 @@ def call(path, body=None, token=None, timeout=30):
     req = urllib.request.Request(API + path, data=data, headers=headers)
     for attempt in (0, 1):
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with _opener.open(req, timeout=timeout) as resp:
                 return resp.headers, json.load(resp)
         except urllib.error.HTTPError as e:
             if e.code != 429 or attempt:

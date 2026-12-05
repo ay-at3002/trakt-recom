@@ -25,6 +25,11 @@ The version in the top entry must equal the `VERSION` file (a test enforces this
   titles that fit at least one vibe (those fitting more vibes first) and is omitted below 4. It no longer pads with zero-score titles.
   "scary" used to match nothing because tags say `horror`, and "feel good" matched "good" in random overviews.
 
+### Changed (hardening)
+- `/api/*` requests must carry `X-Recom: 1` (the app sends it); calls without it get 403.
+- Calls to the Trakt API no longer follow redirects, so credentials are never re-sent elsewhere.
+- `bin/recom` only trusts a pid file when the process is a python running this repo's `server.py` as an argument.
+
 ### Fixed (vibe)
 - The vibe row is built before the top picks, so top picks can no longer take every fitting title: whenever 4 or more titles fit
   a vibe there is a row (and it is shown first, so the hero is the best vibe match; with no live vibe top picks stay first).
