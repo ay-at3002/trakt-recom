@@ -5,18 +5,33 @@ versions follow [Semantic Versioning](https://semver.org/) for a local app (see 
 Every entry ends with a **Data** line: whether the upgrade resyncs the cache, migrates `feedback.json`, or touches no data.
 The version in the top entry must equal the `VERSION` file (a test enforces this).
 
-## Unreleased
+## [0.11.0] - 2026-12-06
+
+Thin vibes fill in the background, and the page says it is still looking while they do.
 
 ### Added
 - Thin vibes fill in the background: when a vibe has fewer than 20 fitting titles, a worker fetches Trakt's most-played
   titles for that vibe's strongest tags (at most 3 per vibe; public call, client id only, no token, only tag names from
   Trakt's own list are sent) and caches at most 50 titles for each of 40 tags. They enter the pool through the same
   seen/hidden gate and leak guard. `/api/recs` gains `filling: true` while a fetch is pending; with no thin vibe the
-  response is unchanged. "zombies", "sports", "christmas", "musical", "medical" and "talk show" shows now fill a row.
-  A fetched title joins a vibe only if it carries the vibe's top tag plus one more strong tag (when the vibe has two or more);
-  pool titles stay ahead of fetched ones when the pool already has 4 or more fits; vibes led by `talk-show`, `musical` or `medical-drama` are never fetched (too loose); fetched
-  rows without a valid slug or a numeric vote count are skipped; at most 30 requests per 10 minutes.
-  **Data:** none to migrate; the cache gains an optional `fill` key (state version unchanged).
+  response is unchanged. The vibes that now fill a row are "zombies" and "sports". A fetched title joins a vibe only if
+  it carries the vibe's top tag plus one more strong tag (when the vibe has two or more); pool titles stay ahead of fetched
+  ones when the pool already has 4 or more fits; vibes led by `talk-show`, `musical` or `medical-drama` are never fetched
+  (`FILL_SKIP`: too loose, see Known issues); fetched rows without a valid slug or a numeric vote count are skipped; at most
+  30 requests per 10 minutes. **Data:** none to migrate; the cache gains an optional `fill` key (state version unchanged).
+- "Still looking" line: while a thin vibe is being filled the page says "Still looking for more titles that fit", asks again
+  after a few seconds (at most twice), announces it once to screen readers, and clears when filling is absent.
+  **Data:** none.
+
+### Known issues
+- No fill for `musical`, `medical-drama` and `talk-show` vibes. This is deliberate, not an unknown cause: single-tag fill was too
+  loose (QA measured `musical` at 0.25 fit and movie `medical` at 0.5), and `talk-show` filled with panel and travel shows. Owner:
+  Data Science (the skip list in `engine.py`, with Backend).
+- `christmas` shows no row: no fill title passes the two-tag rule. Owner: Data Science.
+- Movies `zombies` fill is 0.6 fit (up from 0.4). Owner: Data Science.
+- Movie `talk show` shows the empty state (nothing fits).
+- The spoken status text stays in the hidden region until the next vibe change. Harmless.
+- A failed load during filling does not clear the still-looking line. Rare.
 
 ## [0.10.0] - 2026-12-06
 
