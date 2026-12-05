@@ -242,7 +242,15 @@ The normal pool has only what Trakt recommends, relates, trends and lists as pop
   is replaced and the disk cache written). A tag that returns nothing is stored empty (negative cache); a failed fetch keeps the
   old fill. Tags are validated against `TAG_SLUG`; `genres=` is used for slugs in `TRAKT_GENRES`, else `subgenres=`.
 - **Use.** `recommend` adds cached fill items of the thin vibes' tags **only through `add()`**, so they pass the gate; the leak guard
-  covers them as any candidate. If the pool grew, only the per-vibe fit counts are recomputed; the vibes are not re-resolved, so fill titles' words and tags cannot change how the typed text is read (typo keep-words, segmentation, tag order). `filling: true` is on the response only while
+  covers them as any candidate. A fill item is offered to `add()` only if `_fill_fits` holds for a thin vibe: it carries the vibe's
+  top tag (strongest tag at `FIT` or more) and, when the vibe has more than one tag, at least one more. A single-tag vibe ("zombies",
+  "medical") therefore has no second-tag check. Fill-only titles are remembered (`fill_ids`); when the base pool already had
+  `MIN_ROW` or more fits for every vibe a title fits, the vibe row lists it after the pool titles (`_late`), and otherwise ties are
+  broken by how many of the vibes' tags a title carries (`_overlap`); both terms are 0 when no fill title is in the pool, so every other
+  answer is unchanged. `FILL_SKIP` (`talk-show`) is never requested. A fetched row needs an `ids.trakt`, a `str` slug matching
+  `[a-z0-9-]+` and a numeric `votes` of at least 100, else it is skipped. `fill_pending` takes at most `FILL_BUDGET` = 30 requests per
+  `FILL_WINDOW` = 10 minutes (the rest back off like failures) and, in a `finally`, removes every attempted tag from the queue and
+  stamps those not stored as failed. If the pool grew, only the per-vibe fit counts are recomputed; the vibes are not re-resolved, so fill titles' words and tags cannot change how the typed text is read (typo keep-words, segmentation, tag order). `filling: true` is on the response only while
   a wanted tag is still unfetched (the key is absent otherwise, so a response with no fill need is byte-identical to before).
 - **Bounds.** The size caps follow docs/product/COMPLIANCE.md ("do not grow the cache into a browsable catalog").
 

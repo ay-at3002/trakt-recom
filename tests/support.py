@@ -67,3 +67,4 @@ def reset_engine_state():
         for d in table.values():
             d.clear()
     engine._fill_running.update({k: False for k in engine.KINDS})
+    engine._fill_calls.clear()

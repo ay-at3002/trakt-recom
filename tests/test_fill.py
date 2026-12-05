@@ -112,9 +112,109 @@ class FillTest(unittest.TestCase):
             self.assertEqual(after[0][key], before[0][key], f"fill titles must not change the readout ({key})")
 
     def test_genres_use_the_genres_filter_and_other_tags_the_subgenres_filter(self):
-        self.served.update({"talk-show": [item(3000 + i, f"Talk {i}", genres=("talk-show",)) for i in range(25)]})
-        self.recommend(self.state(), "talk show")
-        self.assertIn("/shows/played/all?genres=talk-show&", self.calls[0][0])
+        self.recommend(self.state(), "musical")
+        paths = [c[0] for c in self.calls]
+        self.assertTrue(any("/shows/played/all?genres=musical&" in p for p in paths), paths)
+        self.assertTrue(any("/shows/played/all?subgenres=jukebox-musical&" in p for p in paths), paths)
+
+    def test_talk_show_is_never_filled(self):
+        self.served["talk-show"] = [item(3000 + i, f"Talk {i}", genres=("talk-show",)) for i in range(25)]
+        res = self.recommend(self.state(), "talk show")
+        self.assertEqual(self.calls, [])
+        self.assertNotIn("filling", res)
+        self.assertEqual(res["vibe"][0]["matches"], 0)
+
+    # ---- which fetched titles count ----
+    def christmas(self, n, start, subs, rating=7.5):
+        return [item(start + i, f"Xmas {start + i}", subs=subs, rating=rating) for i in range(n)]
+
+    def test_a_fill_title_needs_the_top_tag_and_one_more_of_the_vibes_tags(self):
+        self.served["christmas"] = (self.christmas(8, 3000, ("christmas", "holiday"))      # fits
+                                    + self.christmas(8, 3100, ("christmas",))              # one loose tag only
+                                    + self.christmas(8, 3200, ("holiday",)))               # no top tag
+        self.served["christmas-eve"] = self.christmas(8, 3300, ("christmas-eve", "holiday"))   # no top tag
+        first = self.recommend(self.state(), "christmas", include_pool=True)
+        after = self.recommend(engine._cache["shows"], "christmas", include_pool=True)
+        self.assertEqual(after["vibe"][0]["matches"], 8)
+        shown = {i["title"] for i in after["pool"]}
+        self.assertTrue({f"Xmas {i}" for i in range(3000, 3008)} <= shown)
+        self.assertFalse(shown & {f"Xmas {i}" for i in list(range(3100, 3108)) + list(range(3200, 3208)) + list(range(3300, 3308))})
+        self.assertTrue(first["filling"])
+
+    def test_fill_titles_with_more_of_the_vibes_tags_come_first(self):
+        weak = self.christmas(6, 3000, ("christmas", "holiday"), rating=9.0)
+        strong = self.christmas(6, 3100, ("christmas", "holiday", "christmas-eve"), rating=6.0)
+        self.served["christmas"] = weak + strong
+        self.recommend(self.state(), "christmas")
+        row = self.vibe_row(self.recommend(engine._cache["shows"], "christmas"))
+        self.assertEqual({i["title"] for i in row["items"][:6]}, {f"Xmas {i}" for i in range(3100, 3106)})
+
+    def test_pool_titles_stay_ahead_of_fill_titles_when_the_pool_already_serves_the_vibe(self):
+        pool = [item(900 + i, f"Pool Zombie {i}", subs=("zombie",), rating=5.0, votes=150) for i in range(6)]
+        self.served["zombie"] = [item(2000 + i, f"Fill Zombie {i}", subs=("zombie",), rating=9.9, votes=90000) for i in range(30)]
+        self.recommend(self.state(pool), "zombies")
+        row = self.vibe_row(self.recommend(engine._cache["shows"], "zombies"))
+        titles = [i["title"] for i in row["items"]]
+        self.assertEqual(len(titles), engine.ROW_SIZE)
+        self.assertTrue(all(t.startswith("Pool") for t in titles[:6]), titles)
+        self.assertTrue(all(t.startswith("Fill") for t in titles[6:]), titles)
+
+    def test_fill_titles_may_lead_when_the_pool_has_fewer_than_four_fits(self):
+        pool = [item(900 + i, f"Pool Zombie {i}", subs=("zombie",), rating=5.0, votes=150) for i in range(3)]
+        self.served["zombie"] = [item(2000 + i, f"Fill Zombie {i}", subs=("zombie",), rating=9.9, votes=90000) for i in range(30)]
+        self.recommend(self.state(pool), "zombies")
+        row = self.vibe_row(self.recommend(engine._cache["shows"], "zombies"))
+        self.assertTrue(row["items"][0]["title"].startswith("Fill"))
+
+    # ---- what a fetched row must look like ----
+    def test_rows_that_cannot_be_rendered_are_skipped_not_the_whole_tag(self):
+        good = zombies(25)
+        no_slug = item(7001, "No Slug", subs=("zombie",))
+        del no_slug["ids"]["slug"]
+        bad_slug = item(7002, "Bad Slug", subs=("zombie",))
+        bad_slug["ids"]["slug"] = "Not A Slug!"
+        str_votes = item(7003, "String Votes", subs=("zombie",))
+        str_votes["votes"] = "99999"
+        none_votes = item(7004, "No Votes", subs=("zombie",))
+        none_votes["votes"] = None
+        self.served["zombie"] = [no_slug, bad_slug, str_votes, none_votes] + good
+        self.recommend(self.state(zombies(3, start=900)), "zombies")
+        stored = engine._cache["shows"]["fill"]["zombie"]["items"]
+        self.assertEqual([i["title"] for i in stored], [i["title"] for i in good])
+        res = self.recommend(engine._cache["shows"], "zombies")     # the output builder does not raise
+        self.assertEqual(res["vibe"][0]["matches"], 28)
+
+    # ---- failure and budget ----
+    def test_a_failure_outside_the_fetch_still_clears_the_queue_and_backs_off(self):
+        engine._cache["shows"] = self.state(zombies(3, start=900))
+        self.served["zombie"] = zombies(25)
+        engine._fill_wanted["shows"]["zombie"] = 1.0
+        real = engine._commit
+        def boom(*a, **k):
+            raise OSError("disk full")
+        engine._commit = boom
+        try:
+            with self.assertRaises(OSError):
+                engine.fill_pending("shows")
+        finally:
+            engine._commit = real
+        self.assertEqual(engine._fill_wanted["shows"], {})
+        self.assertIn("zombie", engine._fill_failed["shows"])
+        self.assertFalse(engine._want_fill("shows", ["zombie"], engine._cache["shows"]), "not queued again inside the back-off")
+
+    def test_at_most_thirty_fill_requests_per_ten_minutes(self):
+        engine._cache["shows"] = self.state()
+        old = engine.FILL_BUDGET
+        engine.FILL_BUDGET = 4
+        self.addCleanup(setattr, engine, "FILL_BUDGET", old)
+        for i in range(6):
+            engine._fill_wanted["shows"][f"t{i}"] = float(i)
+        self.assertEqual(len(engine.fill_pending("shows")), 4)
+        self.assertEqual(len(self.calls), 4)
+        self.assertEqual(sorted(engine._fill_failed["shows"]), ["t4", "t5"], "the rest back off")
+        engine._fill_wanted["shows"]["t9"] = 9.0
+        self.assertEqual(engine.fill_pending("shows"), [], "the window is spent")
+        self.assertEqual(len(self.calls), 4)
 
     def test_nothing_changes_when_no_fill_is_needed(self):
         state = self.state(zombies(30, start=900))
