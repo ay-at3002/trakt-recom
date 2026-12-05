@@ -2,7 +2,8 @@
 # One lowercase word per line; '#' starts a comment. Words already in the lexicon or the tag vocabulary are skipped.
 # Removed after review because the model mapped them to the wrong mood: downbeat (-> offbeat; Security review),
 # summery (-> campy; DS review); and, after QA's blind review, optimistic, contemplative, cursed, uncanny, dreamlike and
-# nervous (the mood they land on carries tags a viewer would not want, or an antonym or near-neighbour was picked).
+# nervous (the mood they land on carries tags a viewer would not want, or an antonym or near-neighbour was picked);
+# and cruel, sensual, riveting (borderline in QA's review, removed by COO decision).
 # horror / unease
 macabre ghoulish grisly sinister menacing foreboding dread dreadful petrifying hair-raising bone-chilling spine-chilling
 ghostly spectral haunted demonic satanic diabolical occult possessed morbid grim gruesome ghastly
@@ -18,15 +19,15 @@ somber sombre mournful sorrowful grief grieving poignant wistful forlorn desolat
 heart-wrenching gut-wrenching weepy weepie teary three-hanky
 # dark / gritty
 nihilistic bleakest brutal unflinching harrowing raw seedy sleazy grimy noirish shadowy murky dystopian
-dismal hopeless cruel savage vicious menace lurid transgressive
+dismal hopeless savage vicious menace lurid transgressive
 # tense
-nerve-wracking heart-pounding pulse-pounding white-knuckle riveting electrifying breathless relentless taut
+nerve-wracking heart-pounding pulse-pounding white-knuckle electrifying breathless relentless taut
 high-stakes cat-and-mouse paranoia claustrophobia tension tensest
 # mind-bending / cerebral
 mindblowing mind-blowing brainy heady existential metaphysical abstract labyrinthine enigmatic cryptic elusive
 hallucinatory psychedelic dreamy kafkaesque nonlinear meta layered ambiguous
 # romance
-lovey-dovey swoon swoony smitten flirty flirtatious sensual erotic amorous yearning longing courtship wooing
+lovey-dovey swoon swoony smitten flirty flirtatious erotic amorous yearning longing courtship wooing
 heartthrob crush romcom lovers
 # action / adventure
 explosive pulse kinetic gun-fu shootout swashbuckling daring daredevil thrill-seeking heroic valiant gladiator

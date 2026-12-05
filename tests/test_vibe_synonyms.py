@@ -91,7 +91,7 @@ class ShippedTableTest(unittest.TestCase):
         self.assertEqual(len(vibes.SYNONYMS), len(doc["words"]))  # nothing in the shipped file is skipped
         for w, a in vibes.SYNONYMS.items():
             self.assertIn(a, vibes.BASE_ALIASES, w)
-            self.assertIs(vibes.LEXICON[w], vibes.LEXICON[a], w)
+            self.assertNotIn(w, vibes.LEXICON, w)  # the hand-written lexicon is never changed by the table
 
     def test_a_synonym_resolves_like_its_alias(self):
         w, a = "spine-chilling", vibes.SYNONYMS["spine-chilling"]  # "chilling": an alias, not also an exact tag
@@ -100,6 +100,17 @@ class ShippedTableTest(unittest.TestCase):
         r = vibes.resolve_all("spine chilling", [], vibes.KNOWN_TAGS)
         self.assertEqual(len(r), 1)
         self.assertIn("horror", r[0]["tags"])
+
+    def test_every_synonym_resolves_exactly_like_its_alias(self):
+        # invariant: typing the word gives the same tags as typing the alias, on every path. "surreal" is also an exact
+        # tag, so its synonym must give the exact tag too, not the whole "weird" mood.
+        vocab = set(json.loads((ROOT / "tests" / "data" / "vibe_eval.json").read_text())["vocab"])
+        for w, a in vibes.SYNONYMS.items():
+            for typed in (w, w.replace("-", " ")):
+                self.assertEqual(vibes.resolve_all(typed, [], vocab)[0]["tags"], vibes.resolve_all(a, [], vocab)[0]["tags"],
+                                 typed)
+        r = vibes.resolve_all("spine chilling ghosts", [], vocab)  # inside a longer vibe too
+        self.assertIn("horror", {t for x in r for t in x["tags"]})
 
     def test_synonyms_are_never_typo_targets(self):
         self.assertTrue(vibes.BASE_ALIASES.isdisjoint(vibes.SYNONYMS))

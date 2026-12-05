@@ -230,9 +230,7 @@ def load_synonyms(path=SYNONYMS_FILE):
     return out
 
 
-SYNONYMS = load_synonyms()
-for _w, _a in SYNONYMS.items():  # "spine-chilling" -> the entry of "chilling"; never overrides a hand-written alias
-    LEXICON.setdefault(_w, LEXICON[_a])
+SYNONYMS = load_synonyms()  # "spine-chilling" -> "chilling": resolve() reads a synonym as if its alias had been typed
 
 
 def _norm(text):
@@ -258,7 +256,7 @@ def _singular(w):
 def _knows(w, known):
     """True when the word is a lexicon word, a tag in `known`, a plural of one, or one part of a tag ("robot")."""
     forms = _singulars(w)
-    return any(f in known or f in LEXICON for f in (w, *forms)) or (
+    return any(f in known or f in LEXICON or f in SYNONYMS for f in (w, *forms)) or (
         len(forms[0]) > 2 and any(f in t.split("-") for f in forms for t in known))
 
 
@@ -317,7 +315,7 @@ def _segment(part, known, keep=frozenset()):
     words_, units, loose, i = [_correct(w, known, keep) for w in part.split()], [], [], 0
     while i < len(words_):
         for n in range(min(MAX_PHRASE, len(words_) - i), 1, -1):
-            if "-".join(words_[i:i + n]) in known or "-".join(words_[i:i + n]) in LEXICON:
+            if any("-".join(words_[i:i + n]) in d for d in (known, LEXICON, SYNONYMS)):
                 units.append(" ".join(words_[i:i + n]))
                 i += n
                 break
@@ -364,18 +362,22 @@ def resolve(vibe, vocab, keep=frozenset(), freq=None):
     in this order, so "scary" leads with `horror`, which many titles carry, not `haunting`, which few do."""
     tags, keywords = {}, set()
     ordered = sorted(vocab)  # tag order (and so the summary's tie-break) must not depend on the hash seed
-    hyph = vibe.replace(" ", "-")
+    hyph = SYNONYMS.get(vibe.replace(" ", "-"), vibe.replace(" ", "-"))  # a synonym resolves exactly like its alias
     if hyph in vocab:
         tags[hyph] = 1.0
     elif hyph in LEXICON:
         _merge(tags, LEXICON[hyph]["tags"])
         keywords |= set(LEXICON[hyph]["keywords"])
     else:
-        words = [_correct(w, vocab, keep) for w in vibe.replace("-", " ").split() if w not in FILLER]
+        words = [_correct(w, vocab, keep) for w in hyph.replace("-", " ").split() if w not in FILLER]
+        words = [SYNONYMS.get(w, w) for w in words]
         # adjacent word pairs first, so "feel good", "true story" and "slow burn" resolve as phrases
         i = 0
         while i < len(words):
             pair = f"{words[i]}-{words[i + 1]}" if i + 1 < len(words) else None
+            if pair in SYNONYMS:  # "spine chilling" inside a longer vibe
+                words[i:i + 2] = [SYNONYMS[pair]]
+                continue
             if pair and (pair in vocab or pair in LEXICON):
                 _merge(tags, {pair: 1.0} if pair in vocab else LEXICON[pair]["tags"])
                 keywords |= set(LEXICON.get(pair, {}).get("keywords", ()))

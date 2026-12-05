@@ -27,33 +27,37 @@ Two limits of `bin/vibe-eval` (dev set): it does not pass `text_words`, so the n
 covered only by unit tests (one of them engine-level); and it orders equal-weight tags by `tag_counts` from public lists,
 while the app orders them by the counts of its own candidate pool, so the tags the app shows can differ.
 
-## Update: synonym table from a local embedding model (proposal 01, first batch)
+## Update: synonym table from a local embedding model (proposal 01, first and only batch)
 
-**Held-out v2 (57 terms): 0.535 -> 0.535.** No held-out term changed in any kind (QA). The table mostly covers inflected
-or near forms of moods the lexicon already knows ("scariest", "tearful", "spine-chilling"); none of the held-out terms
-uses a table word. So this PR does not address QA's class (a), everyday mood words, as measured; dev recall is also
-unchanged (0.775).
+**58 entries ship, after two blind reviews by QA.** First review (59 entries): 6 wrong, 10%, against a 5% limit. Second
+review (67 entries, after adding everyday mood words): 6 wrong, 9%. Wrong across the two: downbeat, optimistic,
+contemplative, cursed, uncanny, dreamlike, nervous. Borderline: cruel, sensual, riveting. All ten are removed (plus
+summery, which DS removed), leaving 58. The reviews were by QA, not by the CEO.
 
-**Precision:** QA reviewed the 67-entry table blind and found 6 wrong (9.0%, gate 5%): optimistic, contemplative,
-cursed, uncanny, dreamlike, nervous. Two causes: (1) the alias is close, but its mood carries tags the viewer would not
-want (optimistic -> hopeful -> sports and boxing; uncanny -> surreal -> absurd and b-movie); (2) the embedding picks a
-near-neighbour or antonym (nervous -> uneasy, which lands on horror instead of tense thrillers). The similarity score
-does not separate these from good entries (optimistic scored 0.897), so raising the threshold would not fix them. The six
-are removed (with downbeat and summery, removed earlier), leaving 61 entries; QA re-judges a fresh blind sheet.
+**Held-out v2 (57 terms): 0.535 -> 0.535.** None of the held-out terms contains a table word, so this gate cannot move;
+the COO dropped it for this batch. Dev recall is also unchanged (0.775). The table mostly covers inflected or near forms
+of moods the lexicon already knows ("scariest", "tearful", "spine-chilling"); it does not address QA's measured class
+(a), everyday mood words.
+
+Why errors survive: (1) the alias is close, but its mood carries tags the viewer would not want (optimistic -> hopeful ->
+sports and boxing; uncanny -> surreal -> absurd and b-movie); (2) the embedding picks a near-neighbour or antonym
+(nervous -> uneasy, which lands on horror instead of tense thrillers). The similarity score does not separate these from
+good entries (optimistic scored 0.897), so a higher threshold would not fix them. **COO decision: no larger synonym
+batches.** The lexicon bugs this exposed (hopeful, meditative and dreamy carry the wrong tags on main) are the next brief.
+
+Path consistency: a synonym now resolves exactly as its alias does when typed, on every path (whole vibe, word inside a
+vibe, two-word synonym inside a longer vibe). Before, a synonym of an alias that is also an exact tag ("surreal") got the
+whole mood instead of the exact tag. An invariant test checks every entry. The hand-written lexicon itself is never
+changed by the table.
 
 Method: `tools/build_vibe_synonyms.py` embeds the hand-written aliases and the candidate words in `tools/vibe_words.txt`
 (hand-written; words the lexicon or tags already understand are skipped) with BAAI/bge-small-en-v1.5 (MIT, revision
 5c38ec7c, safetensors sha256 3c9f3166...e21ad, transformers 5.2.0, torch 2.14.1; `HF_HUB_OFFLINE` and
 `TRANSFORMERS_OFFLINE` are forced). A word maps to its nearest alias when cosine >= 0.80 and it beats the best alias of
-any other mood by >= 0.03: 61 of 309 candidates. The build is reproducible (same sha256 on two runs). The app reads only
-`vibe_synonyms.json` with the standard library, and with the file missing or broken behaves exactly as before (QA
-checked: dev, held-out and probe output byte-identical to main).
-
-What this says about the approach: nearest-mood-word mapping is cheap and safe to ship, but it finds what is easy (forms
-of known moods), not the measured gaps. Class (c), situations and formats, mostly does not map at all, because those
-words are closest to tags (`stand-up-comedy`, `documentary`, `reality`), not to moods. The measured gaps (QA classes a,
-c and d) look better served by a direct, hand-written lexicon pass and, for formats, a table that can map to tags (a
-schema change needing a new Security review).
+any other mood by >= 0.03: 58 of 306 candidates. The build is reproducible (same sha256 on two runs). The app reads only
+`vibe_synonyms.json` with the standard library; with the file missing or broken it behaves exactly as before (QA
+checked: dev, held-out and probe output byte-identical to main). Class (c), situations and formats, mostly does not
+map, because those words are closest to tags, not moods.
 
 ## Update: frequency tie-break and catalogue words (proposal 02, first part)
 

@@ -53,10 +53,6 @@
    "alias": "creepy",
    "score": 0.884
   },
-  "cruel": {
-   "alias": "brutal",
-   "score": 0.843
-  },
   "cryptic": {
    "alias": "mysterious",
    "score": 0.81
@@ -161,10 +157,6 @@
    "alias": "absurd",
    "score": 0.916
   },
-  "riveting": {
-   "alias": "gripping",
-   "score": 0.809
-  },
   "robotic": {
    "alias": "robots",
    "score": 0.918
@@ -180,10 +172,6 @@
   "schlock": {
    "alias": "schlocky",
    "score": 0.908
-  },
-  "sensual": {
-   "alias": "romantic",
-   "score": 0.809
   },
   "serene": {
    "alias": "soothing",
