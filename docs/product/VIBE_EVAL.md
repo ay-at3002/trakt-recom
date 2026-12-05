@@ -1,0 +1,127 @@
+# Vibe understanding: evaluation and the Laya decision
+
+Owner: Data Science team. Re-run: `bin/vibe-eval` (offline, a second) and `/opt/anaconda3/bin/python3 bin/vibe-eval-laya --wrap`.
+
+## Recommendation
+
+**Do not wire Laya into the server (no-go at request time).** Fix the cheap, deterministic gaps in `vibes.py` first
+(typos, 7 missing lexicon entries). Then, if the long tail still matters, use Laya **offline, at build time**, to propose
+lexicon entries that a human reviews (conditional go). Laya stays optional, off by default and out of `server.py`.
+
+Why: on the 12 terms the lexicon cannot resolve, Laya picks the right genre family 7 times (58%, chance is 10%) but it
+only answers with one of 10 coarse families, never with specific tags; it is confidently wrong on typos ("thrillar" ->
+fantasy at 0.71); it costs 5 s to start and about 3 GB of memory; and the server must stay stdlib-only. Three of the 12
+unresolved terms are typos that `difflib` fixes in the stdlib, and most of the others are words a human adds to the lexicon in a
+minute.
+
+## Method
+
+`tests/data/vibe_eval.json`: 42 hand-written terms with the Trakt tags a good answer should include (generic labels, no
+watch history or ratings) and the catalogue's 267-tag vocabulary (names only), so the evaluation needs no `cache/`.
+Kinds: 10 moods, 6 phrases, 6 multi-vibes ("scary, funny"), 3 plurals, 3 typos, 14 terms outside or at the edge of the
+lexicon. `bin/vibe-eval` runs `vibes.resolve_all` and compares what the UI shows (`vibes.summary`: top 6 tags per vibe)
+with the labels. Recall = labelled tags shown / labelled tags. Precision = labelled tags shown / tags shown; it is low by
+construction (labels list a few good tags, not every acceptable one), so use it to compare versions, not as a grade.
+"Resolved" = every vibe in the term maps to at least one tag.
+
+Caveat: the labels are one person's judgement. Several terms the brief expected to be outside the lexicon are inside it
+("eerie", "warm", "melancholy", "bleak", "uplifting", "creepy", "kids", "sports" all have lexicon entries), so they are
+labelled `oov` for the combination, not the word.
+
+## Baseline (vibes.py at main, c5bd761)
+
+| group | terms | resolved | recall | precision | zero recall |
+|---|---|---|---|---|---|
+| all | 42 | 30 | **0.522** | 0.406 | 9 |
+| mood | 10 | 10 | 0.658 | 0.550 | 0 |
+| phrase | 6 | 4 | 0.569 | 0.500 | 1 |
+| multi | 6 | 6 | 0.750 | 0.311 | 0 |
+| plural | 3 | 3 | 0.778 | 0.722 | 0 |
+| typo | 3 | 0 | 0.000 | 0.000 | 3 |
+| oov | 14 | 7 | 0.364 | 0.323 | 5 |
+
+Terms that resolve to nothing (12): edge of your seat, binge worthy, sceary, thrillar, romantik comedie, eerie but warm,
+whimsical, unsettling, pirates, witty banter, baking shows, cutthroat office politics.
+
+Findings that need no model:
+1. **Typos resolve to nothing** (3/3 fail). A `difflib.get_close_matches` pass over lexicon words and tags would fix them.
+2. **"scary" shows `haunting` before `horror`.** Many tags tie at weight 1 and `summary` breaks ties by hyphen count and
+   then alphabet, so the UI's first tag is not the obvious one and the top 6 hide `supernatural-horror`,
+   `psychological-horror`, `haunted-house` (scary recall 0.25). Breaking ties by how many catalogue titles carry the tag
+   would put `horror` first and show the families people expect.
+3. **Missing lexicon entries**: edge of the seat, binge worthy (the word "worthy" splits the vibe), pirates, baking,
+   whimsical, unsettling, witty banter. Each is a one-line `_m(...)` entry.
+4. **Some resolved terms are noisy**: "uplifting sports" pulls in cozy tags (christmas, holiday), "creepy kids" adds
+   `children`, "found family" matches `found-footage`.
+
+The unit test (`tests/test_vibe_eval.py`) holds overall recall at 0.50 or more (baseline 0.522); raise the floor as
+`vibes.py` improves.
+
+## Laya
+
+Setup: Laya English checkpoint (421M), Apple GPU (mps), one `choice` question over 10 genre families (horror, comedy,
+sad-drama, romance, crime-thriller, sci-fi, fantasy, action-adventure, family-cozy, real-world). Right = top choice is a
+family of a labelled tag. `bin/vibe-eval-laya` has the mapping and criteria. Single run each; Laya is deterministic for a
+given input but the labels are my judgement, and 12 terms is a small sample.
+
+| input to Laya | all 42 top-1 | lexicon-unresolved (12) top-1 | mean p when right / wrong |
+|---|---|---|---|
+| bare term ("whimsical") | 16/42 (38%) | 4/12 | 0.39 / 0.22 |
+| wrapped ("I want to watch something whimsical") | **28/42 (67%)** | **7/12 (58%)** | 0.71 / 0.38 |
+
+The wrapped prompt is the fair number; the bare term is biased towards "comedy". On the unresolved 12 it got right: sceary,
+romantik comedie, eerie but warm, whimsical, unsettling, witty banter, cutthroat office politics. It got wrong: edge of
+your seat (horror), binge worthy (fantasy), thrillar (fantasy, p 0.71), pirates (fantasy), baking shows (comedy). Where it
+and the lexicon both answer, it is right on 21/30; it is not better than the lexicon on known terms, so it is only useful
+as a fallback. Probability separates right from wrong on average (0.71 vs 0.38) but not per item: p 0.71 was a wrong answer.
+
+Cost:
+
+| | mps | cpu |
+|---|---|---|
+| cold start (import + load + first call) | about 5.5 s (10 s on the first call of a fresh process) | about 4.7 s |
+| warm call | median 51 ms, max 282 ms | median 140 ms |
+| peak memory (resident) | about 3.1 GB (torch included) | about 3.1 GB |
+
+The earlier "2 s per call" probe is explained by loading: warm calls are 50 to 140 ms.
+
+Limits that matter for Recom: it returns a family, not tags, so every answer still needs a hand-written family -> weighted
+tags table; the 11+ option cut-off for calibrated choice means one question cannot cover our 267 tags; it needs
+`/opt/anaconda3` and torch, which the local-first stdlib server must not depend on.
+
+## Options
+
+| option | verdict |
+|---|---|
+| A. Request time, in the server | No. 3 GB and a 5 s first request for one fallback that is right about half the time and confidently wrong on typos. |
+| B. Request time, separate optional helper with a disk cache | Only if A-less fixes leave real misses. Design below. |
+| C. Build time: Laya proposes lexicon entries, a human reviews | Conditional go. No runtime cost, no new dependency, the lexicon stays the single reviewed source of truth. |
+| D. Deterministic fixes first (typos, ties, 7 entries) | Do now. Expected to lift recall from 0.52 towards 0.65 on this set without any model (estimate, not measured). |
+
+### If B is wanted later (off by default)
+
+- Off unless `RECOM_LAYA=1` (also needs `RECOM_LAYA_PYTHON=/opt/anaconda3/bin/python3`). `server.py` and `vibes.py` never import
+  `laya`; they call a subprocess helper (`bin/vibe-laya`, reads one JSON line, returns family and probability).
+- Only for a vibe that `resolve` could not turn into tags, after the typo pass. Result is cached on disk in
+  `cache/vibe_laya.json` (private, git-ignored, keyed by the normalised vibe), so each phrase is paid for once.
+- Never blocks a request: a 3 s timeout, and the first miss answers with the keyword fallback while the helper warms; the
+  next request finds the cached answer. The helper process exits after 60 s idle so 3 GB is not held.
+- Family -> tags uses weight 0.5 (same as `KEYWORD_HIT`), accepted only at p >= 0.6, and the UI labels it "guessed", so the
+  honest "nothing fits" message stays for low confidence.
+- Acceptance gate: it must raise `bin/vibe-eval` recall on the unresolved set without lowering the resolved set, measured
+  with `--min-recall`.
+
+### If C (build time)
+
+A dev-only script reads a list of phrases (typed by hand or opted-in from a local log; the app does not log vibe text
+today and should not start without the CEO's say), asks Laya for the family, and prints candidate `_m(...)` lines with the
+family's tags for review. Nothing is written automatically.
+
+## Not verified
+
+- Labels are single-annotator; no inter-rater check. 42 terms, 12 unresolved: differences of one or two terms are noise.
+- Laya was run once per setting; no seed or prompt sweep beyond the two input forms. A longer criteria text or two-stage
+  (family, then tag) question might do better; not tried.
+- Memory is peak resident size from `getrusage` for the whole process, measured on one Mac.
+- The estimate for option D is a projection, not a measurement.
+- The `laya` MCP server was not used; the Python API was called directly.
