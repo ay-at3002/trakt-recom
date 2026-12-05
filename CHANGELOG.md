@@ -8,6 +8,9 @@ The version in the top entry must equal the `VERSION` file (a test enforces this
 ## Unreleased
 
 ### Added
+- `bin/vibe-eval` and `tests/data/vibe_eval.json`: an offline evaluation of vibe understanding (42 labelled terms; recall and
+  precision of the top 6 tags, terms that resolve to nothing) with a test that holds a recall floor. `bin/vibe-eval-laya` is a
+  research probe for the optional Laya classifier; findings and a no-go for request-time use are in `docs/product/VIBE_EVAL.md`.
 - Vibe understanding. The vibe box takes several vibes separated by commas (also `;`, `/`, `+`, `|` and the word "and"), up to 6
   with the chips. Each vibe is read as a mood ("scary" -> horror and its sub-genres, "feel good" -> iyashikei, slice-of-life,
   ...), an exact Trakt tag ("dark comedy" -> `dark-comedy`), an adjacent-word phrase, a plural ("zombies" -> `zombie`) or part of

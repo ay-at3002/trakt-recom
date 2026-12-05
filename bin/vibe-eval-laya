@@ -1,0 +1,122 @@
+#!/opt/anaconda3/bin/python3
+"""Research probe, NOT part of the app or the tests: how well does Laya (local classifier, package `laya`) pick the
+genre family of a vibe term? Needs /opt/anaconda3 with `laya` installed; the server never imports it.
+
+    /opt/anaconda3/bin/python3 bin/vibe-eval-laya [--only-unresolved] [--cpu] [--wrap]
+
+Same terms as bin/vibe-eval. Each term's labelled tags are mapped to a coarse family (FAMILY below); Laya answers one
+`choice` question over 10 families (11+ options give uncalibrated confidence). Right = its top choice is a family of a
+labelled tag. --wrap sends "I want to watch something <term>" instead of the bare term. Also prints cold-load time, warm per-call latency and peak memory. Results: docs/product/VIBE_EVAL.md.
+"""
+import json
+import os
+import resource
+import statistics
+import sys
+import time
+import warnings
+from pathlib import Path
+
+os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
+warnings.filterwarnings("ignore")
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+import vibes  # noqa: E402
+
+CRITERIA = {
+    "horror": "scary, creepy, haunting, supernatural horror, monsters, zombies",
+    "comedy": "funny, witty, silly, sitcoms, parody",
+    "sad-drama": "sad, tearjerker, tragic, emotional drama, melancholy",
+    "romance": "love stories, romantic, couples",
+    "crime-thriller": "thriller, suspense, crime, noir, detectives, spies, mystery, revenge",
+    "sci-fi": "science fiction, space, future, time travel, mind-bending",
+    "fantasy": "fantasy, magic, fairy tales, dragons, whimsical",
+    "action-adventure": "action, fighting, adventure, pirates, epic quests",
+    "family-cozy": "cozy, wholesome, family, kids, animation, slice of life, feel-good",
+    "real-world": "documentary, true stories, sports, history, workplace, politics, cooking and reality shows",
+}
+FAMILY = {  # labelled tag -> family; anything not listed falls back to its first matching word below
+    "horror": "horror", "supernatural-horror": "horror", "psychological-horror": "horror", "haunted-house": "horror",
+    "haunting": "horror", "possession": "horror", "folk-horror": "horror", "teen-horror": "horror", "zombie": "horror",
+    "horror-comedy": "horror", "gothic": "horror", "magic-realism": "fantasy",
+    "slice-of-life": "family-cozy", "iyashikei": "family-cozy", "family": "family-cozy", "children": "family-cozy",
+    "animation": "family-cozy", "anime": "family-cozy", "cartoon": "family-cozy", "computer-animation": "family-cozy",
+    "romcom": "romance", "romance": "romance", "romantic-drama": "romance", "tragic-love": "romance",
+    "slow-burn-romance": "romance",
+    "psychological-thriller": "crime-thriller", "thriller": "crime-thriller", "suspense": "crime-thriller",
+    "neo-noir": "crime-thriller", "film-noir": "crime-thriller", "crime": "crime-thriller",
+    "organized-crime": "crime-thriller", "anti-hero": "crime-thriller", "mystery": "crime-thriller",
+    "murder-mystery": "crime-thriller", "detective": "crime-thriller", "amateur-detective": "crime-thriller",
+    "spy": "crime-thriller", "spy-thriller": "crime-thriller", "undercover": "crime-thriller",
+    "heist": "crime-thriller", "revenge-thriller": "crime-thriller", "vigilante": "crime-thriller",
+    "assassin": "crime-thriller", "crime-investigation": "crime-thriller", "psychological-drama": "sad-drama",
+    "teen-drama": "crime-thriller",
+    "time-travel": "sci-fi", "surreal": "sci-fi", "science-fiction": "sci-fi", "space-opera": "sci-fi",
+    "space-travel": "sci-fi", "post-apocalyptic-future": "sci-fi", "dystopia": "sci-fi", "survival": "action-adventure",
+    "tragedy": "sad-drama", "melodrama": "sad-drama", "family-drama": "sad-drama",
+    "comedy": "comedy", "sitcom": "comedy", "parody": "comedy", "slapstick-comedy": "comedy", "dark-comedy": "comedy",
+    "buddy-comedy": "comedy", "screwball-comedy": "comedy", "workplace-comedy": "comedy", "action-comedy": "comedy",
+    "buddy-cop": "action-adventure",
+    "epic": "action-adventure", "historical-epic": "action-adventure", "high-fantasy": "fantasy", "action": "action-adventure",
+    "adventure": "action-adventure", "swashbuckler": "action-adventure", "treasure-hunt": "action-adventure",
+    "one-man-army": "action-adventure", "coming-of-age": "family-cozy",
+    "fairy-tale": "fantasy", "magic": "fantasy",
+    "true-crime": "real-world", "crime-documentary": "real-world", "docudrama": "real-world", "sports-drama": "real-world",
+    "sports": "real-world", "boxing": "real-world", "cooking-competition": "real-world",
+    "reality-competition": "real-world", "lifestyle": "real-world", "workplace": "real-world",
+    "political-drama": "real-world", "legal-drama": "real-world",
+}
+
+
+def main():
+    doc = json.loads((ROOT / "tests" / "data" / "vibe_eval.json").read_text())
+    vocab = set(doc["vocab"])
+    only = "--only-unresolved" in sys.argv
+    terms = []
+    for t in doc["terms"]:
+        res = vibes.resolve_all(t["text"], [], vocab)
+        unresolved = bool(res) and any(not r["tags"] for r in res)
+        if only and not unresolved:
+            continue
+        terms.append((t, unresolved))
+    t0 = time.perf_counter()
+    import torch
+    from laya import Router
+    device = "cpu" if "--cpu" in sys.argv else ("mps" if torch.backends.mps.is_available() else "cpu")
+    router = Router(device=device)
+    q = {"family": {"type": "choice", "criteria": CRITERIA,
+                    "instructions": "A viewer typed this to describe what they want to watch. Which genre family fits best?"}}
+    lat, rows, cold = [], [], None
+    for t, unresolved in terms:
+        s = time.perf_counter()
+        state = f"I want to watch something {t['text']}" if "--wrap" in sys.argv else t["text"]
+        ans = router.predict(state, q)["answers"]["family"]
+        ms = (time.perf_counter() - s) * 1000
+        if cold is None:
+            cold = time.perf_counter() - t0
+        else:
+            lat.append(ms)
+        gold = {FAMILY[x] for x in t["expect"] if x in FAMILY}
+        ranked = sorted(ans["probabilities"], key=ans["probabilities"].get, reverse=True)
+        rows.append({"text": t["text"], "kind": t["kind"], "lexicon_unresolved": unresolved, "gold": sorted(gold),
+                     "choice": ans["choice"], "p": ans["probabilities"][ans["choice"]], "top1": ranked[0] in gold,
+                     "top2": bool(gold & set(ranked[:2]))})
+    for r in rows:
+        print(f"{'ok ' if r['top1'] else 'BAD'} {r['text'][:26]:26} -> {r['choice']:16} p={r['p']:.2f}  gold={','.join(r['gold'])}"
+              f"{'  [lexicon unresolved]' if r['lexicon_unresolved'] else ''}")
+    n = len(rows)
+    print(f"\ndevice={device} terms={n} top1={sum(r['top1'] for r in rows)}/{n} top2={sum(r['top2'] for r in rows)}/{n}")
+    for name, sel in (("lexicon-unresolved", [r for r in rows if r["lexicon_unresolved"]]),
+                      ("lexicon-resolved", [r for r in rows if not r["lexicon_unresolved"]])):
+        if sel:
+            print(f"  {name:19} n={len(sel):2} top1={sum(r['top1'] for r in sel)}/{len(sel)} top2={sum(r['top2'] for r in sel)}/{len(sel)}")
+    # on-the-spot calibration: mean p when right vs wrong
+    right = [r["p"] for r in rows if r["top1"]]
+    wrong = [r["p"] for r in rows if not r["top1"]]
+    print(f"  mean p right={statistics.mean(right) if right else 0:.2f} wrong={statistics.mean(wrong) if wrong else 0:.2f}")
+    print(f"cold start (import + load + first call) = {cold:.1f} s; warm call median = {statistics.median(lat) * 1000 / 1000:.0f} ms,"
+          f" max = {max(lat):.0f} ms; peak memory = {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6:.0f} MB")
+
+
+if __name__ == "__main__":
+    main()

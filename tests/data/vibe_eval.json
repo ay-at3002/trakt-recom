@@ -1,0 +1,686 @@
+{
+ "_note": "Hand-written labels (no personal data). `vocab` is the generic Trakt tag vocabulary of a real catalogue (names only), so the evaluation needs no cache. `expect` = tags a good answer should include; `kind` groups the terms.",
+ "vocab": [
+  "absurd",
+  "action",
+  "action-comedy",
+  "action-hero",
+  "adult-animation",
+  "adult-humor",
+  "adventure",
+  "alien-invasion",
+  "alternate-history",
+  "amateur-detective",
+  "american-football",
+  "animal-attack",
+  "animation",
+  "anime",
+  "anti-hero",
+  "artificial-intelligence-a-i",
+  "assassin",
+  "awards-show",
+  "b-movie",
+  "baseball",
+  "basketball",
+  "beauty-contest",
+  "biographical-documentary",
+  "body-horror",
+  "body-swap",
+  "boxing",
+  "boys-love-bl",
+  "bromance",
+  "buddy-comedy",
+  "buddy-cop",
+  "cannibal",
+  "cartoon",
+  "celebrity-interview",
+  "children",
+  "christmas",
+  "christmas-eve",
+  "christmas-thriller",
+  "combat",
+  "comedy",
+  "comedy-thriller",
+  "coming-of-age",
+  "computer-animation",
+  "concert-film",
+  "cooking-competition",
+  "cosmic-horror",
+  "courtroom-drama",
+  "creature-feature",
+  "crime",
+  "crime-documentary",
+  "crime-investigation",
+  "cult",
+  "cyberpunk",
+  "cyborg",
+  "dark-comedy",
+  "dark-fantasy",
+  "dark-romance",
+  "demon",
+  "detective",
+  "dinosaur",
+  "disaster",
+  "docudrama",
+  "documentary",
+  "donghua",
+  "drama",
+  "dramedy",
+  "drug-crime",
+  "dystopia",
+  "ecchi",
+  "epic",
+  "erotic-thriller",
+  "experimental",
+  "extreme-sports",
+  "fairy-tale",
+  "family",
+  "family-drama",
+  "fantasy",
+  "farce",
+  "film-noir",
+  "folk-horror",
+  "football-soccer",
+  "forbidden-love",
+  "found-footage",
+  "friends-to-lovers",
+  "game-show",
+  "gangster",
+  "gay-romance",
+  "giant-robot",
+  "gore",
+  "gothic",
+  "gothic-horror",
+  "hacker",
+  "halloween",
+  "hand-drawn-animation",
+  "harem",
+  "haunted-house",
+  "haunting",
+  "heist",
+  "henshin-heroes",
+  "hidden-camera",
+  "high-fantasy",
+  "historical-documentary",
+  "historical-drama",
+  "historical-epic",
+  "history",
+  "holiday",
+  "holiday-horror",
+  "home-invasion",
+  "horror",
+  "horror-anthology",
+  "horror-comedy",
+  "interspecies-romance",
+  "investigative-journalism",
+  "isekai",
+  "iyashikei",
+  "jidaigeki",
+  "josei",
+  "journalism",
+  "jukebox-musical",
+  "kaiju",
+  "kung-fu",
+  "legal-drama",
+  "lifestyle",
+  "mafia",
+  "magic",
+  "magic-realism",
+  "magical-girl",
+  "making-of",
+  "marriage-of-convenience",
+  "martial-arts",
+  "mecha",
+  "medical-drama",
+  "melodrama",
+  "military",
+  "mockumentary",
+  "monster",
+  "mountaineering",
+  "murder-mystery",
+  "music",
+  "music-competition",
+  "music-documentary",
+  "musical",
+  "musical-comedy",
+  "mystery",
+  "mythology",
+  "neo-noir",
+  "neo-western",
+  "news",
+  "nightmare",
+  "occult",
+  "one-man-army",
+  "opera",
+  "organized-crime",
+  "paranormal",
+  "paranormal-investigation",
+  "parody",
+  "peplum",
+  "police-procedural",
+  "political-drama",
+  "political-satire",
+  "political-thriller",
+  "possession",
+  "post-apocalyptic-future",
+  "prison",
+  "psychological-drama",
+  "psychological-horror",
+  "psychological-thriller",
+  "quest",
+  "quiz-show",
+  "real-robot",
+  "reality",
+  "reality-competition",
+  "revenge-thriller",
+  "reverse-harem",
+  "rivals-to-lovers",
+  "road-movie",
+  "road-trip",
+  "romance",
+  "romantic-drama",
+  "romantic-fantasy",
+  "romcom",
+  "samurai",
+  "santa-claus",
+  "satire",
+  "school-life",
+  "sci-fi-horror",
+  "science-documentary",
+  "science-fiction",
+  "screenlife",
+  "screwball-comedy",
+  "seinen",
+  "serial-killer",
+  "sex-comedy",
+  "shoujo",
+  "shounen",
+  "show-business",
+  "silent-cinema",
+  "singing-competition",
+  "sitcom",
+  "sketch-comedy",
+  "slapstick-comedy",
+  "slasher",
+  "slice-of-life",
+  "slow-burn-romance",
+  "soap",
+  "soap-opera",
+  "space-opera",
+  "space-travel",
+  "spaghetti-western",
+  "sports",
+  "sports-documentary",
+  "sports-drama",
+  "spy",
+  "spy-thriller",
+  "stalker",
+  "stand-up-comedy",
+  "steampunk",
+  "stoner-comedy",
+  "stop-motion",
+  "super-robot",
+  "super-sentai",
+  "superhero",
+  "superhero-team",
+  "supernatural",
+  "supernatural-horror",
+  "surreal",
+  "survival",
+  "survival-horror",
+  "survival-show",
+  "suspense",
+  "swashbuckler",
+  "sword-and-sorcery",
+  "talent-show",
+  "talk-show",
+  "teen-comedy",
+  "teen-drama",
+  "teen-fantasy",
+  "teen-horror",
+  "teen-movie",
+  "teen-romance",
+  "theater-play",
+  "thriller",
+  "time-travel",
+  "tokusatsu",
+  "tragedy",
+  "tragic-love",
+  "travelogue",
+  "treasure-hunt",
+  "true-crime",
+  "undercover",
+  "urban-fantasy",
+  "vampire",
+  "vigilante",
+  "war",
+  "werewolf",
+  "western",
+  "witch",
+  "women-s-prison",
+  "workplace",
+  "workplace-comedy",
+  "workplace-romance",
+  "wuxia",
+  "xianxia",
+  "xuanhuan",
+  "yakuza",
+  "young-adult",
+  "yuri",
+  "zombie"
+ ],
+ "terms": [
+  {
+   "text": "scary",
+   "kind": "mood",
+   "expect": [
+    "horror",
+    "supernatural-horror",
+    "psychological-horror",
+    "haunted-house"
+   ]
+  },
+  {
+   "text": "cozy",
+   "kind": "mood",
+   "expect": [
+    "slice-of-life",
+    "iyashikei",
+    "family",
+    "romcom"
+   ]
+  },
+  {
+   "text": "mind bending",
+   "kind": "mood",
+   "expect": [
+    "psychological-thriller",
+    "time-travel",
+    "surreal",
+    "science-fiction"
+   ]
+  },
+  {
+   "text": "tearjerker",
+   "kind": "mood",
+   "expect": [
+    "tragedy",
+    "melodrama",
+    "romantic-drama",
+    "family-drama"
+   ]
+  },
+  {
+   "text": "funny",
+   "kind": "mood",
+   "expect": [
+    "comedy",
+    "sitcom",
+    "parody",
+    "slapstick-comedy"
+   ]
+  },
+  {
+   "text": "gritty",
+   "kind": "mood",
+   "expect": [
+    "neo-noir",
+    "crime",
+    "organized-crime",
+    "anti-hero"
+   ]
+  },
+  {
+   "text": "edge of your seat",
+   "kind": "phrase",
+   "expect": [
+    "thriller",
+    "suspense",
+    "psychological-thriller"
+   ]
+  },
+  {
+   "text": "romantic",
+   "kind": "mood",
+   "expect": [
+    "romance",
+    "romcom",
+    "romantic-drama"
+   ]
+  },
+  {
+   "text": "epic",
+   "kind": "mood",
+   "expect": [
+    "epic",
+    "historical-epic",
+    "high-fantasy",
+    "space-opera"
+   ]
+  },
+  {
+   "text": "true crime",
+   "kind": "phrase",
+   "expect": [
+    "true-crime",
+    "crime-documentary",
+    "crime-investigation",
+    "docudrama"
+   ]
+  },
+  {
+   "text": "post apocalyptic",
+   "kind": "phrase",
+   "expect": [
+    "post-apocalyptic-future",
+    "dystopia",
+    "zombie",
+    "survival"
+   ]
+  },
+  {
+   "text": "slow burn",
+   "kind": "phrase",
+   "expect": [
+    "slow-burn-romance",
+    "psychological-drama",
+    "neo-noir"
+   ]
+  },
+  {
+   "text": "feel good",
+   "kind": "phrase",
+   "expect": [
+    "slice-of-life",
+    "iyashikei",
+    "romcom",
+    "family"
+   ]
+  },
+  {
+   "text": "binge worthy",
+   "kind": "phrase",
+   "expect": [
+    "thriller",
+    "mystery",
+    "murder-mystery",
+    "teen-drama"
+   ]
+  },
+  {
+   "text": "spy",
+   "kind": "mood",
+   "expect": [
+    "spy-thriller",
+    "spy",
+    "undercover"
+   ]
+  },
+  {
+   "text": "animated",
+   "kind": "mood",
+   "expect": [
+    "animation",
+    "anime",
+    "cartoon",
+    "computer-animation"
+   ]
+  },
+  {
+   "text": "scary, funny",
+   "kind": "multi",
+   "expect": [
+    "horror-comedy",
+    "horror",
+    "comedy",
+    "dark-comedy"
+   ]
+  },
+  {
+   "text": "scary feel good",
+   "kind": "multi",
+   "expect": [
+    "horror",
+    "supernatural-horror",
+    "iyashikei",
+    "slice-of-life"
+   ]
+  },
+  {
+   "text": "sad and romantic",
+   "kind": "multi",
+   "expect": [
+    "tragic-love",
+    "romantic-drama",
+    "tragedy",
+    "romance"
+   ]
+  },
+  {
+   "text": "funny, action",
+   "kind": "multi",
+   "expect": [
+    "action-comedy",
+    "comedy",
+    "action",
+    "buddy-cop"
+   ]
+  },
+  {
+   "text": "dark and gritty crime",
+   "kind": "multi",
+   "expect": [
+    "neo-noir",
+    "crime",
+    "organized-crime",
+    "anti-hero"
+   ]
+  },
+  {
+   "text": "space adventure",
+   "kind": "multi",
+   "expect": [
+    "science-fiction",
+    "space-opera",
+    "space-travel",
+    "adventure"
+   ]
+  },
+  {
+   "text": "zombies",
+   "kind": "plural",
+   "expect": [
+    "zombie",
+    "horror",
+    "post-apocalyptic-future"
+   ]
+  },
+  {
+   "text": "detectives",
+   "kind": "plural",
+   "expect": [
+    "detective",
+    "amateur-detective",
+    "murder-mystery",
+    "mystery"
+   ]
+  },
+  {
+   "text": "heists",
+   "kind": "plural",
+   "expect": [
+    "heist",
+    "crime",
+    "organized-crime"
+   ]
+  },
+  {
+   "text": "sceary",
+   "kind": "typo",
+   "expect": [
+    "horror",
+    "supernatural-horror",
+    "psychological-horror"
+   ]
+  },
+  {
+   "text": "thrillar",
+   "kind": "typo",
+   "expect": [
+    "thriller",
+    "suspense",
+    "psychological-thriller"
+   ]
+  },
+  {
+   "text": "romantik comedie",
+   "kind": "typo",
+   "expect": [
+    "romcom",
+    "romance",
+    "comedy"
+   ]
+  },
+  {
+   "text": "eerie but warm",
+   "kind": "oov",
+   "expect": [
+    "gothic",
+    "magic-realism",
+    "fairy-tale",
+    "haunting",
+    "iyashikei"
+   ]
+  },
+  {
+   "text": "noir",
+   "kind": "oov",
+   "expect": [
+    "film-noir",
+    "neo-noir",
+    "crime",
+    "detective"
+   ]
+  },
+  {
+   "text": "creepy kids",
+   "kind": "oov",
+   "expect": [
+    "horror",
+    "possession",
+    "supernatural-horror",
+    "haunting",
+    "teen-horror"
+   ]
+  },
+  {
+   "text": "melancholy",
+   "kind": "oov",
+   "expect": [
+    "tragedy",
+    "melodrama",
+    "romantic-drama",
+    "family-drama"
+   ]
+  },
+  {
+   "text": "uplifting sports",
+   "kind": "oov",
+   "expect": [
+    "sports-drama",
+    "sports",
+    "coming-of-age",
+    "boxing"
+   ]
+  },
+  {
+   "text": "bleak",
+   "kind": "oov",
+   "expect": [
+    "dystopia",
+    "tragedy",
+    "psychological-drama",
+    "neo-noir",
+    "post-apocalyptic-future"
+   ]
+  },
+  {
+   "text": "whimsical",
+   "kind": "oov",
+   "expect": [
+    "fairy-tale",
+    "magic",
+    "surreal",
+    "children"
+   ]
+  },
+  {
+   "text": "unsettling",
+   "kind": "oov",
+   "expect": [
+    "psychological-horror",
+    "psychological-thriller",
+    "folk-horror",
+    "surreal"
+   ]
+  },
+  {
+   "text": "found family",
+   "kind": "oov",
+   "expect": [
+    "family",
+    "adventure",
+    "coming-of-age",
+    "slice-of-life"
+   ]
+  },
+  {
+   "text": "revenge",
+   "kind": "oov",
+   "expect": [
+    "revenge-thriller",
+    "vigilante",
+    "one-man-army",
+    "assassin"
+   ]
+  },
+  {
+   "text": "pirates",
+   "kind": "oov",
+   "expect": [
+    "swashbuckler",
+    "adventure",
+    "treasure-hunt"
+   ]
+  },
+  {
+   "text": "witty banter",
+   "kind": "oov",
+   "expect": [
+    "buddy-comedy",
+    "romcom",
+    "sitcom",
+    "screwball-comedy"
+   ]
+  },
+  {
+   "text": "baking shows",
+   "kind": "oov",
+   "expect": [
+    "cooking-competition",
+    "reality-competition",
+    "lifestyle"
+   ]
+  },
+  {
+   "text": "cutthroat office politics",
+   "kind": "oov",
+   "expect": [
+    "workplace",
+    "political-drama",
+    "workplace-comedy",
+    "legal-drama"
+   ]
+  }
+ ]
+}
