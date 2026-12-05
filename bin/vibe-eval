@@ -27,7 +27,7 @@ TOP = 6
 
 def evaluate(path=DATA):
     doc = json.loads(Path(path).read_text())
-    vocab = set(doc["vocab"])
+    vocab = {t: doc.get("tag_counts", {}).get(t, 0) for t in doc["vocab"]}  # counts order equal-weight tags, as in the app
     rows = []
     for t in doc["terms"]:
         resolved = vibes.resolve_all(t["text"], [], vocab)

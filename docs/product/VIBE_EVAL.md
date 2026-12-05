@@ -14,7 +14,21 @@ fantasy at 0.71); it costs 5 to 10 s to start and 1.6 to 3 GB of memory; and the
 unresolved terms are typos that `difflib` fixes in the stdlib, and most of the others are words a human adds to the lexicon in a
 minute.
 
-## Update: typo tolerance and lexicon gaps (vibes.py only)
+## Update: frequency tie-break and catalogue words (proposal 02, first part)
+
+Equal-weight tags are ordered by how many catalogue titles carry them (then general before specific, then lexicon order),
+and a word found in any candidate's title, tagline or overview is never typo-corrected. The evaluation now passes
+`tag_counts` (tag -> titles in Trakt's public trending, popular, anticipated and box-office lists, 510 titles; no watch
+history) so it orders tags as the app does.
+
+Dev set (secondary): recall 0.781 -> 0.775, precision 0.531 -> 0.529. Up: dark and gritty crime 0.50 -> 0.75, uplifting
+sports 0.75 -> 1.00. Down: slow burn 1.00 -> 0.67, eerie but warm 0.40 -> 0.20, creepy kids 0.80 -> 0.60, all because
+`haunting` or `neo-noir` (rare in the catalogue) left the top 6 for commoner tags. Neutral on recall; the gain is that the
+first tags shown are the ones most titles carry. Held-out: QA re-baselines. Live check on the real cache, offline
+(no network, no feedback file): "stone age" now reads as `coming-of-age` for "age" plus a keyword "stone" (before:
+`stoner-comedy`); "scary" leads with `horror`. The `coming-of-age` match for "age" is the older tag-part rule, unchanged
+here. Co-occurrence expansion (the second part of proposal 02) is on hold until proposal 01 is measured.
+
 
 **Headline: QA's held-out set, 18 terms** (20 minus the 2 disclosed to DS in a fix brief; QA scores it, DS never sees
 the terms; PYTHONHASHSEED=0, and results no longer depend on the seed): recall **0.519 -> 0.574** (+0.055), precision
