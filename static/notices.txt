@@ -1,7 +1,7 @@
 RECOM: THIRD-PARTY NOTICES
 ==========================
 
-Recom itself is a personal tool and has no published licence yet. The files listed below are bundled
+Recom's own code is licensed under the MIT licence (see LICENSE in the repository root). The files listed below are bundled
 in static/ and keep their own licences. This file must travel with them.
 
 How these notices were checked
