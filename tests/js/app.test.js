@@ -392,9 +392,12 @@ test("stored values survive bad JSON in localStorage", () => {
 
 test("vibeLine explains how a vibe was read, with zero and keyword-only cases", () => {
   const { app } = loadApp();
-  assert.equal(app.vibeLine({ text: "scary", tags: ["horror", "haunting", "possession", "gore"], matches: 111 }), "scary → horror, haunting, possession… · 111 titles");
-  assert.equal(app.vibeLine({ text: "funny", tags: ["comedy"], matches: 1 }), "funny → comedy · 1 title");
-  assert.equal(app.vibeLine({ text: "xyzzy", tags: [], keywords: ["xyzzy"], matches: 7 }), "“xyzzy” → matched as words in descriptions · 7 titles");
+  assert.equal(app.vibeLine({ text: "scary", tags: ["horror", "haunting", "possession", "gore"], matches: 111 }), "“scary” read as horror, haunting, possession and 1 more. 111 titles.");
+  assert.equal(app.vibeLine({ text: "funny", tags: ["comedy"], matches: 1 }), "“funny” read as comedy. 1 title.");
+  assert.equal(app.vibeLine({ text: "x", tags: ["a", "b", "c"], matches: 2 }), "“x” read as a, b and c. 2 titles.");
+  assert.equal(app.vibeLine({ text: "xyzzy", tags: [], keywords: ["xyzzy"], matches: 7 }), "“xyzzy” matched as the word xyzzy in descriptions. 7 titles.");
+  assert.equal(app.vibeLine({ text: "a b", tags: [], keywords: ["a", "b"], matches: 3 }), "“a b” matched as the words a and b in descriptions. 3 titles.");
+  assert.equal(app.vibeLine({ text: "q", tags: [], matches: 3 }), "“q” matched as words in descriptions. 3 titles.");
   assert.equal(app.vibeLine({ text: "zombies", tags: [], matches: 0 }), "No unseen titles fit “zombies” yet. Try another word.");
 });
 
@@ -404,5 +407,23 @@ test("apply stores the vibe interpretation and defaults to empty", () => {
   app.apply(res);
   assert.equal(app.vibeInfo.length, 1);
   app.apply({ ...res, vibe: undefined });
+  assert.deepEqual(plain(app.vibeInfo), []);
+});
+
+test("the spoken vibe summary is set only after a 1200 ms pause and never uses symbols", () => {
+  const { app, timers } = loadApp();
+  app.apply({ rows: [], chips: [], hidden: [], profile: null, vibe: [{ text: "scary", tags: ["horror"], matches: 4 }] });
+  assert.equal(app.vibeSay, "");                       // not announced yet
+  const t = timers.filter((x) => x.ms === 1200 && !x.cleared).at(-1);
+  t.fn();
+  assert.equal(app.vibeSay, "“scary” read as horror. 4 titles.");
+  assert.doesNotMatch(app.vibeSay, /[→·…]/);
+});
+
+test("switching kind clears the cached vibe lines", () => {
+  const { app } = loadApp();
+  app.cache.movies = { rows: [], chips: [], hidden: [], profile: null, vibe: [{ text: "old", tags: [], matches: 1 }] };
+  app.load = () => {};
+  app.setKind("movies");
   assert.deepEqual(plain(app.vibeInfo), []);
 });

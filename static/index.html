@@ -223,11 +223,12 @@
         <div class="vibe-wrap">
         <label class="vibe">
           <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
-          <input type="search" x-model="vibe" @input.debounce.400ms="load()" placeholder="Set vibes: scary, feel good, slow-burn…" aria-label="Vibe">
+          <input type="search" x-model="vibe" @input.debounce.400ms="load()" placeholder="Set vibes: scary, feel good…" aria-label="Vibe">
         </label>
-        <div class="vibe-read" aria-live="polite">
-          <template x-if="vibe.trim()"><div><template x-for="v in vibeInfo" :key="v.text"><p x-text="vibeLine(v)"></p></template></div></template>
+        <div class="vibe-read">
+          <template x-if="vibeInfo.length"><div><template x-for="v in vibeInfo" :key="v.text"><p x-text="vibeLine(v)"></p></template></div></template>
         </div>
+        <p class="sr-only" role="status" x-text="vibe.trim() || chips.length ? vibeSay : ''"></p>
         </div>
         <div class="memory">
           <label for="memory">Taste memory</label>

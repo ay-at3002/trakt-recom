@@ -21,7 +21,7 @@ function app() {
     density: document.documentElement.dataset.density || "comfortable",
     collapsed: stored("collapsed", {}),   // widget id -> true when collapsed
     insightIds: INSIGHT_IDS,
-    vibe: "", chips: [], vibeInfo: [],   // vibeInfo: how the server read each vibe
+    vibe: "", chips: [], vibeInfo: [], vibeSay: "",   // vibeInfo: how the server read each vibe; vibeSay: its spoken summary
     memoryIdx: stored("memoryIdx", 2),
     memoryLabels: MEMORY_LABELS,
     rows: [], profile: null, chipsAvail: [], hidden: [], insights: null, profileUrl: "",
@@ -141,6 +141,7 @@ function app() {
       this.kind = kind; store("kind", kind);
       this.chips = []; this.vibe = ""; this.insights = null;
       this.apply(this.cache[kind]);   // show the last result immediately, then refresh quietly
+      this.vibeInfo = [];   // the cached lines belong to a vibe that is no longer typed
       this.load();
       if (this.view === "insights") this.loadInsights();
     },
@@ -162,12 +163,20 @@ function app() {
     },
 
     // One line per vibe: how the server read it and how many unseen titles fit.
+    // Plain words only (no arrows or dots): screen readers speak those symbols aloud.
     vibeLine(v) {
-      if (!v.matches) return `No unseen titles fit \u201c${v.text}\u201d yet. Try another word.`;
+      const q = `\u201c${v.text}\u201d`;
+      if (!v.matches) return `No unseen titles fit ${q} yet. Try another word.`;
       const n = `${v.matches} title${v.matches === 1 ? "" : "s"}`;
-      const tags = v.tags || [];
-      if (!tags.length) return `\u201c${v.text}\u201d \u2192 matched as words in descriptions \u00b7 ${n}`;
-      return `${v.text} \u2192 ${tags.slice(0, 3).join(", ")}${tags.length > 3 ? "\u2026" : ""} \u00b7 ${n}`;
+      const tags = v.tags || [], words = v.keywords || [];
+      if (!tags.length) return words.length ? `${q} matched as the word${words.length === 1 ? "" : "s"} ${listOf(words)} in descriptions. ${n}.` : `${q} matched as words in descriptions. ${n}.`;
+      const more = tags.length - 3;
+      return `${q} read as ${more > 0 ? tags.slice(0, 3).join(", ") + ` and ${more} more` : listOf(tags)}. ${n}.`;
+    },
+    // Spoken summary, updated only after typing has paused, so partial words are never announced.
+    announceVibe() {
+      clearTimeout(this._vs);
+      this._vs = setTimeout(() => { this.vibeSay = this.vibeInfo.map(v => this.vibeLine(v)).join(" "); }, 1200);
     },
 
     // ---- data ----
@@ -192,6 +201,7 @@ function app() {
         return old;
       });
       this.vibeInfo = res.vibe || [];
+      this.announceVibe();
       this.profile = res.profile; this.hidden = res.hidden; this.chipsAvail = res.chips;
       this.profileUrl = res.profile_url || this.profileUrl;
     },
@@ -228,7 +238,7 @@ function app() {
         if (wasEmpty && !quiet && this.rows.length) this.loadStatus = "Recommendations loaded";
         this.lastLoad = Date.now();
       } catch (e) {
-        if (e.name !== "AbortError") this.error = `Couldn't load recommendations: ${e.message}. Check your connection and try again.`;
+        if (e.name !== "AbortError") { this.vibeInfo = []; this.error = `Couldn't load recommendations: ${e.message}. Check your connection and try again.`; }
       } finally {
         if (ctrl === this.ctrl) { this.loading = false; this.slow = false; clearTimeout(this.slowTimer); }
       }
