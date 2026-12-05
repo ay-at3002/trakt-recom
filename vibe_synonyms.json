@@ -49,10 +49,6 @@
    "alias": "competition",
    "score": 0.889
   },
-  "contemplative": {
-   "alias": "meditative",
-   "score": 0.8
-  },
   "creepiest": {
    "alias": "creepy",
    "score": 0.884
@@ -65,10 +61,6 @@
    "alias": "mysterious",
    "score": 0.81
   },
-  "cursed": {
-   "alias": "grim",
-   "score": 0.831
-  },
   "delightful": {
    "alias": "charming",
    "score": 0.861
@@ -80,10 +72,6 @@
   "devastating": {
    "alias": "heartbreaking",
    "score": 0.81
-  },
-  "dreamlike": {
-   "alias": "dreamy",
-   "score": 0.861
   },
   "eccentric": {
    "alias": "odd",
@@ -156,14 +144,6 @@
   "motivating": {
    "alias": "motivational",
    "score": 0.859
-  },
-  "nervous": {
-   "alias": "uneasy",
-   "score": 0.855
-  },
-  "optimistic": {
-   "alias": "hopeful",
-   "score": 0.897
   },
   "peaceful": {
    "alias": "soothing",
@@ -252,10 +232,6 @@
   "tension": {
    "alias": "tense",
    "score": 0.844
-  },
-  "uncanny": {
-   "alias": "surreal",
-   "score": 0.827
   },
   "upbeat": {
    "alias": "cheerful",

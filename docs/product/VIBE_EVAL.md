@@ -29,25 +29,31 @@ while the app orders them by the counts of its own candidate pool, so the tags t
 
 ## Update: synonym table from a local embedding model (proposal 01, first batch)
 
-`tools/build_vibe_synonyms.py` embeds the hand-written aliases and 315 candidate words (from `tools/vibe_words.txt`,
-hand-written; words the lexicon or tags already understand are skipped) with BAAI/bge-small-en-v1.5 (MIT, revision
+**Held-out v2 (57 terms): 0.535 -> 0.535.** No held-out term changed in any kind (QA). The table mostly covers inflected
+or near forms of moods the lexicon already knows ("scariest", "tearful", "spine-chilling"); none of the held-out terms
+uses a table word. So this PR does not address QA's class (a), everyday mood words, as measured; dev recall is also
+unchanged (0.775).
+
+**Precision:** QA reviewed the 67-entry table blind and found 6 wrong (9.0%, gate 5%): optimistic, contemplative,
+cursed, uncanny, dreamlike, nervous. Two causes: (1) the alias is close, but its mood carries tags the viewer would not
+want (optimistic -> hopeful -> sports and boxing; uncanny -> surreal -> absurd and b-movie); (2) the embedding picks a
+near-neighbour or antonym (nervous -> uneasy, which lands on horror instead of tense thrillers). The similarity score
+does not separate these from good entries (optimistic scored 0.897), so raising the threshold would not fix them. The six
+are removed (with downbeat and summery, removed earlier), leaving 61 entries; QA re-judges a fresh blind sheet.
+
+Method: `tools/build_vibe_synonyms.py` embeds the hand-written aliases and the candidate words in `tools/vibe_words.txt`
+(hand-written; words the lexicon or tags already understand are skipped) with BAAI/bge-small-en-v1.5 (MIT, revision
 5c38ec7c, safetensors sha256 3c9f3166...e21ad, transformers 5.2.0, torch 2.14.1; `HF_HUB_OFFLINE` and
 `TRANSFORMERS_OFFLINE` are forced). A word maps to its nearest alias when cosine >= 0.80 and it beats the best alias of
-any other mood by >= 0.03. 67 of 315 map; the build is reproducible (same sha256 on two runs). The app reads only
-`vibe_synonyms.json` with the standard library. Two words were removed from the list after review because the model
-mapped them to the wrong mood: "downbeat" (-> offbeat, Security) and "summery" (-> campy, DS).
+any other mood by >= 0.03: 61 of 309 candidates. The build is reproducible (same sha256 on two runs). The app reads only
+`vibe_synonyms.json` with the standard library, and with the file missing or broken behaves exactly as before (QA
+checked: dev, held-out and probe output byte-identical to main).
 
-Targets: class (a) everyday mood words gained mappings such as upbeat, sunny, mellow, bright, fun, adorable, nervous.
-Class (c) mostly did NOT map: situation and format words (date night, rainy, late night, docuseries, standup, reality
-tv, wildlife) have no close mood word, because they are formats or tags, not moods. They need a table that may also map
-to tags (`stand-up-comedy`, `documentary`, `reality`), which changes the file's schema and so needs a new Security
-review: a next proposal, not this PR.
-
-Precision gate: QA reviews all 67 mappings blind (scores and target words hidden); at most 5% may be wrong, else the
-thresholds go up. DS spot check: no offensive pairs; one doubtful left for QA to judge (cursed -> grim). Looser
-thresholds (0.78 / 0.015) would add about 24 words with about 4 wrong (17%), so they were not used.
-
-Recall: the dev set does not use these words, so it is unchanged (0.775). QA's held-out v2 decides.
+What this says about the approach: nearest-mood-word mapping is cheap and safe to ship, but it finds what is easy (forms
+of known moods), not the measured gaps. Class (c), situations and formats, mostly does not map at all, because those
+words are closest to tags (`stand-up-comedy`, `documentary`, `reality`), not to moods. The measured gaps (QA classes a,
+c and d) look better served by a direct, hand-written lexicon pass and, for formats, a table that can map to tags (a
+schema change needing a new Security review).
 
 ## Update: frequency tie-break and catalogue words (proposal 02, first part)
 
