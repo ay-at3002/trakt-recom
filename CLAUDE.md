@@ -5,6 +5,8 @@
 - Before every commit, check whether README.md needs an update and keep it detailed and in step with the code; the pre-commit hook (bin/check) warns when code changes without a README change.
 - Never commit or push secrets: .env, tokens*.json, feedback.json, cache/, .run/, the Trakt client ID or any token or API key. bin/check blocks these by file name and by scanning the staged diff.
 - The repo is public on GitHub (ay-at3002/trakt-recom). Work on feature branches and open PRs into main; keep main releasable.
+- Once a PR is merged, delete its branch everywhere: GitHub deletes the remote branch automatically (delete-branch-on-merge is on); the CPTO deletes the local branch and removes its worktree (`git worktree remove`, `git branch -d`, `git fetch --prune`).
+- After every consult with the COO (advisor), the CPTO tells the CEO in about two lines what the COO advised or decided, and which model it is.
 
 ## Operating model (applies to every session, sub-session, team and subagent)
 - The owner is the CEO. The Fable advisor is the interim COO and the main session's boss: consult it on plans, architecture and doubts, and follow its decisions.
