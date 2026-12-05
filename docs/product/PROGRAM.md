@@ -243,3 +243,31 @@ stakeholder review of the code, to be verified by reading the code before any ch
 4. Score label direction (Q1, Q4, Q5): relabel to "crowd + taste" or similar, and search fit made consistent with rows.
 5. Streaming availability stays out of scope: confirm, with the "Open on Trakt" wording change.
 6. Permission for the next round: number of agents, model tier, and whether to proceed.
+
+## 12. Release scoping
+
+Owner: Product team with the CPTO. Purpose: stop releases drifting into open-ended development. Every release is built to a
+one-page brief that is signed off before work starts; when its "done" lines are met, the release ships and everything else goes to
+the backlog. Briefs live in `docs/product/releases/` (one file per release).
+
+**The brief has five parts.**
+1. **Frozen core scope.** What is in, and explicitly what is out. Anything not listed in is out.
+2. **Done line.** One acceptance criterion per in-scope item, testable by QA without asking the author.
+3. **Gates.** Blocking gates are only: safety, privacy, never-recommend-watched, and regressions against the previous release.
+   Everything else (quality targets, tuning, polish, accessibility refinements that are not regressions) is informing: it is
+   measured and recorded, and it does not hold the release.
+4. **Fix-round cap.** At most one fix round per PR for non-blocking misses. A second miss goes to the backlog.
+5. **Known issues and backlog destination.** Where anything below target is recorded: the release's known-issues list (for the
+   changelog and release notes) and the backlog rows it becomes.
+
+**Process.**
+1. Product drafts the brief from the CEO's choice of scope; the CPTO signs it off before any branch starts.
+2. Teams build to the done lines. Product watches for scope creep: a proposal for extra tuning gets "backlog" unless it is blocking.
+3. When every done line is met and no blocking gate is red, Product calls "ship". The CPTO merges and tags, Docs writes the
+   release notes from the brief, and the "#shipped" message goes out.
+4. Candidate scopes for the next release are drafted as small, shippable releases (one to a few days of work each) and the CEO
+   picks after testing the current one.
+
+**Rules of thumb.** A release should be explainable in two sentences. A change that needs a schema migration, a new Trakt endpoint
+or a model change says so in its brief, and only one open PR may touch `engine.py` at a time (see `CLAUDE.md`). A held-out
+evaluation score is measured by QA and is informing unless the release's stated purpose is to move it.
