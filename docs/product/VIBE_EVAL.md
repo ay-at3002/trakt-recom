@@ -14,12 +14,47 @@ fantasy at 0.71); it costs 5 to 10 s to start and 1.6 to 3 GB of memory; and the
 unresolved terms are typos that `difflib` fixes in the stdlib, and most of the others are words a human adds to the lexicon in a
 minute.
 
+## Current headline: QA's held-out set v2 (57 terms)
+
+QA's private set v2 (57 terms; DS sees scores and failure classes only): recall **0.531 -> 0.535** after the frequency
+tie-break (baseline: main after the typo change, precision 0.524, 43 of 57 resolve; before the typo change 0.430).
+Neutral: typos up, moods slightly down. With 57 terms a 0.05 gain is about three terms. This replaces the old 18-term
+set as the headline. Open failure classes from QA: (a) everyday mood words missing from the lexicon (moods are the
+weakest kind, 0.35 to 0.38); (b) short noun-plus-noun subject phrases; (c) situations (a time of day, an event) and
+format words (a type of programme); (d) corrected common genre words whose tag sets are too narrow.
+
+Two limits of `bin/vibe-eval` (the dev set): it does not pass `text_words`, so the never-correct-catalogue-words guard
+is covered only by unit tests (one of them engine-level); and it orders equal-weight tags by `tag_counts` from Trakt's
+public lists, while the app orders them by the counts of its own candidate pool, so the tags the app shows can differ.
+
+## Synonym table: tried, not adopted (proposal 01)
+
+Idea: map extra words to existing hand-written mood words with a small local embedding model (BAAI/bge-small-en-v1.5,
+MIT, pinned, run offline at build time) and ship only a JSON table read with the standard library. Security cleared the
+build; the PR (#15) was closed by COO decision. Why:
+
+- **Precision failed twice.** QA's blind reviews found 6 of 59 entries wrong (10%), then 6 of 67 (9%), against a 5%
+  limit; five of the six were the same entries both times.
+- **The similarity score cannot separate good from bad.** Wrong entries scored as high as good ones ("optimistic" ->
+  hopeful at 0.897), for two reasons: the nearest mood word is right but its mood carries tags the viewer does not want
+  (hopeful -> sports and boxing), or the embedding picks a near-neighbour or antonym (nervous -> uneasy, which lands on
+  horror). A higher threshold removes good entries as fast as bad ones.
+- **Held-out unchanged: 0.535 -> 0.535.** The table mostly covered inflected or near forms of moods the lexicon already
+  knew ("scariest", "spine-chilling"); none of QA's held-out terms used a table word. Situation and format words (class
+  c) mostly did not map at all: they are closest to tags, not moods.
+- **Bug found on the way:** a synonym of a word that is also an exact tag ("surreal") resolved to the whole mood instead
+  of the tag. Moot now, but any future table must resolve exactly like the word it maps to.
+
+What it exposed is kept: several hand-written moods carry the wrong tags ("hopeful" -> sports, "meditative" ->
+slow-burn-romance first, "dreamy" -> children and family). That lexicon repair is the next piece of work. A table that
+maps format words to tags (class c) would need a new schema and a Security review; it stays a proposal.
+
 ## Update: frequency tie-break and catalogue words (proposal 02, first part)
 
 Equal-weight tags are ordered by how many catalogue titles carry them (then general before specific, then lexicon order),
 and a word found in any candidate's title, tagline or overview is never typo-corrected. The evaluation now passes
 `tag_counts` (tag -> titles in Trakt's public trending, popular, anticipated and box-office lists, 510 titles; no watch
-history) so it orders tags as the app does.
+history), close to how the app orders them (see the limits under the headline).
 
 Dev set (secondary): recall 0.781 -> 0.775, precision 0.531 -> 0.529. Up: dark and gritty crime 0.50 -> 0.75, uplifting
 sports 0.75 -> 1.00. Down: slow burn 1.00 -> 0.67, eerie but warm 0.40 -> 0.20, creepy kids 0.80 -> 0.60, all because
@@ -27,10 +62,11 @@ sports 0.75 -> 1.00. Down: slow burn 1.00 -> 0.67, eerie but warm 0.40 -> 0.20, 
 first tags shown are the ones most titles carry. Held-out: QA re-baselines. Live check on the real cache, offline
 (no network, no feedback file): "stone age" now reads as `coming-of-age` for "age" plus a keyword "stone" (before:
 `stoner-comedy`); "scary" leads with `horror`. The `coming-of-age` match for "age" is the older tag-part rule, unchanged
-here. Co-occurrence expansion (the second part of proposal 02) is on hold until proposal 01 is measured.
+here. Co-occurrence expansion (the second part of proposal 02) stays on hold.
 
+## Update: typo tolerance and lexicon gaps (vibes.py only)
 
-**Headline: QA's held-out set, 18 terms** (20 minus the 2 disclosed to DS in a fix brief; QA scores it, DS never sees
+**Headline at the time: QA's held-out set, 18 terms** (20 minus the 2 disclosed to DS in a fix brief; QA scores it, DS never sees
 the terms; PYTHONHASHSEED=0, and results no longer depend on the seed): recall **0.519 -> 0.574** (+0.055), precision
 0.508 -> 0.541, resolved 16 -> 17 of 18, zero-recall terms 1 -> 1. The set is small: one term moves recall by about 0.05.
 QA is rebuilding it with 50+ new terms after this PR, and from now on sends DS scores and failure classes only.
@@ -75,7 +111,7 @@ and tag-part lookups walk the vocabulary in sorted order. Before, they walked a 
 runs the evaluation under six hash seeds and requires identical output.
 
 **These numbers are optimistic.** The new entries were written while looking at this set's failures, so this set no longer
-measures generalisation. QA's held-out set (20 terms, scored by QA) is the honest number (above). Still missing: "romantik comedie" reads "comedie" as "comedic" (both comedy), so the two words are not joined into
+measures generalisation. QA's held-out set is the honest number (above; now v2, at the top). Still missing: "romantik comedie" reads "comedie" as "comedic" (both comedy), so the two words are not joined into
 the "romantic comedy" phrase.
 
 ## Method
