@@ -3,7 +3,7 @@
 Personal recommendations from your Trakt ratings and watch history. It builds a time-decayed taste profile and shows
 strategy rows (top picks, watchlist, because you rated X, top genres, actors, niches, trending, most anticipated, in
 theaters, hidden gems), a vibe filter, feedback that changes the ranking, a title search, and an Insights dashboard.
-It runs on your own machine. The server uses only the Python 3 standard library. Version: see `VERSION` (0.10.0).
+It runs on your own machine. The server uses only the Python 3 standard library. Version: see `VERSION` (0.11.0).
 
 **Vibe filter.** Type what you feel like watching into the vibe box. Separate several vibes with commas ("scary, funny"; `;`,
 `/`, `+`, `|` and the words "and" and "but" also work, up to 6 including the chips). With no separator at all the text is split into
