@@ -21,6 +21,36 @@ VOCAB = {"horror", "folk-horror", "body-horror", "comedy", "buddy-comedy", "dark
 
 
 class SplitVibesTest(unittest.TestCase):
+    def test_text_without_separators_is_segmented_longest_match_first(self):
+        cases = {
+            "scary feel good": ["scary", "feel good"],          # a lexicon phrase is one unit
+            "dark comedy": ["dark comedy"],                    # an exact tag beats its two words
+            "something mind bending": ["mind bending"],        # filler dropped, phrase kept
+            "slow burn zombies": ["slow burn", "zombies"],
+            "scary funny sad": ["scary", "funny", "sad"],
+            "i want something cozy": ["cozy"],
+            "sword and sorcery": ["sword-and-sorcery"],
+            "Scary   Feel-Good": ["scary", "feel-good"],   # already hyphenated: one word that resolves
+            "something": [],
+        }
+        for text, want in cases.items():
+            self.assertEqual(vibes.split_vibes(text), want, text)
+
+    def test_unresolved_words_form_one_keyword_vibe(self):
+        self.assertEqual(vibes.split_vibes("xyzzy plugh scary"), ["scary", "xyzzy plugh"])
+        self.assertEqual(vibes.split_vibes("xyzzy"), ["xyzzy"])
+        r = vibes.resolve_all("xyzzy plugh", [], VOCAB)
+        self.assertEqual(len(r), 1)
+        self.assertEqual(r[0]["keywords"], ["plugh", "xyzzy"])
+
+    def test_vocabulary_tags_segment_too(self):
+        self.assertEqual(vibes.split_vibes("giant robot zombie", known=VOCAB | vibes.KNOWN_TAGS), ["giant robot", "zombie"])
+
+    def test_explicit_separators_keep_the_old_behaviour(self):
+        self.assertEqual(vibes.split_vibes("scary, feel good"), ["scary", "feel good"])
+        self.assertEqual(vibes.split_vibes("dark comedy, scary feel good"), ["dark comedy", "scary feel good"])  # parts are not re-segmented
+        self.assertEqual(vibes.split_vibes("scary feel good and funny"), ["scary feel good", "funny"])
+
     def test_a_tag_with_and_in_it_is_not_split(self):
         self.assertEqual(vibes.split_vibes("sword and sorcery"), ["sword-and-sorcery"])
         self.assertEqual(vibes.split_vibes("Sword  and Sorcery, funny and scary"), ["sword-and-sorcery", "funny", "scary"])
@@ -332,6 +362,14 @@ class VibeRecommendTest(unittest.TestCase):
         both = self.recommend(self.horror_titles(), "scary, xyzzy")
         top = lambda res: next(r for r in res["rows"] if r["id"] == "vibe")["items"][0]["score"]
         self.assertEqual(top(scary), top(both))
+
+    def test_space_separated_vibes_are_each_understood(self):
+        pool = (self.horror_titles(6, name="Spooky") + self.horror_titles(6, subs=("iyashikei",), start=400, name="Cozy"))
+        res = self.recommend(pool, "scary feel good")
+        self.assertEqual([v["text"] for v in res["vibe"]], ["scary", "feel good"])
+        self.assertIn("horror", res["vibe"][0]["tags"])
+        self.assertEqual(res["vibe"][1]["tags"][0], "iyashikei")
+        self.assertEqual([v["matches"] for v in res["vibe"]], [6, 6])
 
     def test_sword_and_sorcery_is_one_vibe(self):
         pool = [item(950 + i, f"SS {i}", genres=("fantasy",), subs=("sword-and-sorcery",)) for i in range(6)]

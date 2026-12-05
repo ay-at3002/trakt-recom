@@ -189,11 +189,45 @@ def _protect_tags(text, known):
     return text
 
 
+_SEPARATORS = r"[,;/+|]|(?<![a-z0-9-])and(?![a-z0-9-])"
+MAX_PHRASE = 4  # words in the longest tag or lexicon phrase tried when segmenting
+
+
+def _segment(part, known):
+    """Text with no explicit separator ("scary feel good") -> units, longest match first: an exact multi-word tag or
+    lexicon phrase, else a single word. Filler is dropped; words that resolve to nothing are grouped into ONE keyword
+    vibe at the end, not one vibe per word."""
+    def resolves(w):
+        forms = _singulars(w)
+        return any(f in known or f in LEXICON for f in (w, *forms)) or (
+            len(forms[0]) > 2 and any(f in t.split("-") for f in forms for t in known))
+    words_, units, loose, i = part.split(), [], [], 0
+    while i < len(words_):
+        for n in range(min(MAX_PHRASE, len(words_) - i), 1, -1):
+            if "-".join(words_[i:i + n]) in known or "-".join(words_[i:i + n]) in LEXICON:
+                units.append(" ".join(words_[i:i + n]))
+                i += n
+                break
+        else:
+            w = words_[i]
+            i += 1
+            if resolves(w):
+                units.append(w)
+            elif w not in FILLER:
+                loose.append(w)
+    return units + ([" ".join(loose)] if loose else [])
+
+
 def split_vibes(text, chips=(), known=None):
     """The vibes in the text box (comma, semicolon, slash, plus or ' and ' separated) followed by the chips.
-    `known` is the set of tags to protect from the " and " split; default: the lexicon's tags."""
-    text = _protect_tags((text or "").lower(), KNOWN_TAGS if known is None else known)
-    parts = [p for p in (_norm(p) for p in re.split(r"[,;/+|]|(?<![a-z0-9-])and(?![a-z0-9-])", text)) if p]
+    With none of those separators the text is segmented greedily instead (see `_segment`).
+    `known` is the set of tags to protect from the " and " split and to segment by; default: the lexicon's tags."""
+    known = KNOWN_TAGS if known is None else known
+    text = _protect_tags((text or "").lower(), known)
+    if re.search(_SEPARATORS, text):
+        parts = [p for p in (_norm(p) for p in re.split(_SEPARATORS, text)) if p]
+    else:
+        parts = _segment(_norm(text), known)
     out, seen = [], set()
     for p in parts + [_norm(c) for c in chips if c]:
         if p and p not in seen:

@@ -6,7 +6,9 @@ theaters, hidden gems), a vibe filter, feedback that changes the ranking, a titl
 It runs on your own machine. The server uses only the Python 3 standard library. Version: see `VERSION` (0.9.0).
 
 **Vibe filter.** Type what you feel like watching into the vibe box. Separate several vibes with commas ("scary, funny"; `;`,
-`/`, `+`, `|` and the word "and" also work, up to 6 including the chips). Each vibe is understood in this order: an exact Trakt tag
+`/`, `+`, `|` and the word "and" also work, up to 6 including the chips). With no separator at all the text is split into
+vibes for you, longest match first: "scary feel good" is *scary* plus *feel good*, "dark comedy" stays one vibe, filler such as
+"something" is dropped, and words nothing recognises are grouped into one keyword vibe. Each vibe is understood in this order: an exact Trakt tag
 ("dark comedy" is `dark-comedy`), a mood word ("scary", "cozy", "mind-bending", "tearjerker" map to weighted tags such as `horror`
 and its sub-genres, `iyashikei`, `surreal`), a two-word phrase ("feel good" is read as one phrase, not the word "good"), plurals
 ("zombies" is `zombie`; "sword and sorcery" stays one vibe) and parts of tags ("robot" finds `giant-robot`). A word nothing recognises is searched for in the title,

@@ -233,7 +233,11 @@ Constants: `FIT = 0.5` (a title fits a vibe at this weight or more), `KEYWORD_HI
 
 1. **Split.** `split_vibes(text, chips, known)` lower-cases the text, first joins spans that spell a known tag containing "and"
    ("sword and sorcery" -> `sword-and-sorcery`; `known` defaults to the lexicon's tags, `resolve_all` passes the vocabulary), splits
-   it on `,` `;` `/` `+` `|` and the standalone word "and", then appends the chips; empty parts and duplicates are dropped and the list is cut to 6 (text first, so chips are dropped first).
+   it on `,` `;` `/` `+` `|` and the standalone word "and". When the text contains none of those separators it is segmented
+   instead (`_segment`): scanning left to right, the longest run of up to 4 words that is an exact tag (`known`) or a lexicon
+   phrase becomes one unit ("feel good", "dark comedy", "mind bending"), else a single word that resolves (tag, lexicon,
+   singular form or tag part) becomes a unit; filler is dropped and the remaining words form ONE keyword vibe placed last.
+   Text with explicit separators is not re-segmented. Then the chips are appended; empty parts and duplicates are dropped and the list is cut to 6 (text first, so chips are dropped first).
 2. **Vocabulary.** `resolve_all(text, chips, vocab)` uses the tags present in the candidate pool plus every tag named in the lexicon,
    so a known tag resolves even when no candidate carries it (the summary then reports 0 matches).
 3. **Resolve** one vibe into `{text, tags: {tag: weight}, keywords}`, first match wins:

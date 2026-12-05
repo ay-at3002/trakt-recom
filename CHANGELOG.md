@@ -30,6 +30,8 @@ The version in the top entry must equal the `VERSION` file (a test enforces this
   the genre is the mood, so "sad" no longer fits most dramas. A test keeps every mood under about 40% of a realistic pool.
 - A vibe that matches no candidate ("xyzzy") no longer adds weight to the score denominator; scores equal those with no vibe.
   It is still listed with 0 matches.
+- Vibes typed with spaces and no separator ("scary feel good") are split into vibes, longest tag or phrase first, instead of being
+  read as one vibe from the first word only.
 - Tags with "and" in them ("sword and sorcery") are protected from the split on "and".
 
 ### Fixed (tooling)
