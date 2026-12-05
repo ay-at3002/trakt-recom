@@ -27,6 +27,21 @@ Two limits of `bin/vibe-eval` (the dev set): it does not pass `text_words`, so t
 is covered only by unit tests (one of them engine-level); and it orders equal-weight tags by `tag_counts` from Trakt's
 public lists, while the app orders them by the counts of its own candidate pool, so the tags the app shows can differ.
 
+## Update: lexicon mood repair
+
+Fixed on main's lexicon: "hopeful" led with sports and boxing, "meditative" with slow-burn-romance, "dreamy" with children
+and family; each now has its own mood. Cozy, feel-good and calm lead with `slice-of-life`, not the niche `iyashikei`.
+A genre tag that is also a mood word ("romance", "mystery", "action") adds its mood's 3 strongest tags
+(`GENRE_MOOD_CAP`), on every path; an exact tag is always shown first ("documentary" before `docudrama`); `action`
+keeps `action-comedy` in its top 6. 113 new mood words, mostly everyday ones (QA class a), plus war and anime moods.
+
+`bin/vibe-eval` now reports P@3 and P@6 in the standard form (labelled tags among each vibe's first k, over k), so
+showing more tags is not penalised as such. Dev set, main -> this change: recall 0.775 -> 0.791, precision (over tags
+shown) 0.529 -> 0.533, P@3 0.671 -> 0.690, P@6 0.431 -> 0.441. Uncapped, the mood merge gave recall 0.803 but precision
+0.509; capping at 4 gave 0.525, at 3 0.533, so 3 is the largest cap that keeps every precision measure at or above main.
+Held-out v2: QA scores; on the uncapped first version it was recall 0.535 -> 0.570 (moods 0.35 -> 0.46, typos 0.59 ->
+0.72) with precision 0.526 -> 0.507, which failed the gate and led to the cap.
+
 ## Synonym table: tried, not adopted (proposal 01)
 
 Idea: map extra words to existing hand-written mood words with a small local embedding model (BAAI/bge-small-en-v1.5,

@@ -16,6 +16,7 @@ PART = 0.7            # a word that is one part of a tag: "robot" -> "giant-robo
 MAX_VIBES = 6
 TYPO_SWAP_LEN = 5     # an adjacent swap is a typo from 5 letters: "scray" -> "scary"
 TYPO_EDIT_LEN = 6     # one letter added, dropped or changed only from 6 (longer word): "scarf" is not "scary"
+GENRE_MOOD_CAP = 3    # a genre tag typed as a word ("romance") adds only its mood's 3 strongest tags (precision)
 FIT = 0.5             # a title "fits" a vibe at this weight or more (rows, counts, why-text)
 
 FILLER = set("""a an the and or of to in on with for something some show shows series movie movies film films tv
@@ -90,7 +91,7 @@ _MOODS = [
         "epic": 1, "historical-epic": 1, "high-fantasy": 0.9, "space-opera": 0.9, "sword-and-sorcery": 0.7, "war": 0.6,
         "quest": 0.7, "mythology": 0.7, "peplum": 0.6, "wuxia": 0.6, "xianxia": 0.6}),
     _m("action action-packed explosive explosions fights fighting fight badass", {
-        "action": 1, "action-hero": 1, "one-man-army": 1, "martial-arts": 0.9, "kung-fu": 0.9, "combat": 0.9,
+        "action": 1, "action-hero": 1, "one-man-army": 1, "martial-arts": 0.9, "kung-fu": 0.8, "combat": 0.8,
         "superhero": 0.7, "spy": 0.6, "action-comedy": 0.8, "military": 0.6, "samurai": 0.7, "wuxia": 0.7,
         "vigilante": 0.7, "heist": 0.5, "mecha": 0.6, "tokusatsu": 0.6}),
     _m("adventure adventurous journey exploration explore treasure voyage expedition daring", {
@@ -329,6 +330,11 @@ def split_vibes(text, chips=(), known=None, keep=frozenset()):
     return out[:MAX_VIBES]
 
 
+def _strongest(tags, n):
+    """The n heaviest tags of a mood, ties in lexicon order."""
+    return dict(sorted(tags.items(), key=lambda kv: -kv[1])[:n])
+
+
 def _merge(into, tags, scale=1.0):
     for t, w in tags.items():
         into[t] = max(into.get(t, 0.0), w * scale)
@@ -339,14 +345,16 @@ def resolve(vibe, vocab, keep=frozenset(), freq=None):
     `keep` the words never typo-corrected, `freq` {tag: titles carrying it}. The tags come back ordered by catalogue
     frequency (most titles first), then general before specific, then lexicon order: `summary` shows equal-weight tags
     in this order, so "scary" leads with `horror`, which many titles carry, not `haunting`, which few do."""
-    tags, keywords = {}, set()
+    tags, keywords, exact = {}, set(), set()  # exact: tags typed as such ("documentary"), always shown first
     ordered = sorted(vocab)  # tag order (and so the summary's tie-break) must not depend on the hash seed
     hyph = vibe.replace(" ", "-")
     if hyph in vocab or hyph in LEXICON:
         if hyph in vocab:
             tags[hyph] = 1.0
+            exact.add(hyph)
         if hyph in LEXICON:  # a tag that is also a mood word ("romance", "mystery") gets the mood's tags too, as it
-            _merge(tags, LEXICON[hyph]["tags"])  # already did when typed inside a longer vibe
+            mood = LEXICON[hyph]["tags"]   # does inside a longer vibe; a genre tag only its strongest few (precision)
+            _merge(tags, _strongest(mood, GENRE_MOOD_CAP) if hyph in vocab else mood)
             keywords |= set(LEXICON[hyph]["keywords"])
     else:
         words = [_correct(w, vocab, keep) for w in vibe.replace("-", " ").split() if w not in FILLER]
@@ -365,9 +373,11 @@ def resolve(vibe, vocab, keep=frozenset(), freq=None):
             hit = False
             for cand in dict.fromkeys((w, *forms)):  # "zombies" -> zombie, "cities" -> city
                 if cand in vocab:
-                    tags[cand] = max(tags.get(cand, 0.0), 1.0); hit = True
+                    tags[cand] = max(tags.get(cand, 0.0), 1.0); hit = True; exact.add(cand)
                 if cand in LEXICON:
-                    _merge(tags, LEXICON[cand]["tags"]); keywords |= set(LEXICON[cand]["keywords"]); hit = True
+                    mood = LEXICON[cand]["tags"]
+                    _merge(tags, _strongest(mood, GENRE_MOOD_CAP) if cand in vocab else mood)
+                    keywords |= set(LEXICON[cand]["keywords"]); hit = True
             if not hit:
                 parts = {t: PART for t in ordered if len(s) > 2 and any(f in t.split("-") for f in forms)}
                 if parts:
@@ -383,7 +393,7 @@ def resolve(vibe, vocab, keep=frozenset(), freq=None):
                 tags[v] = max(tags.get(v, 0.0), w * FAMILY)
     freq = freq or {}
     pos = {t: i for i, t in enumerate(tags)}
-    tags = dict(sorted(tags.items(), key=lambda kv: (-freq.get(kv[0], 0), kv[0].count("-"), pos[kv[0]])))
+    tags = dict(sorted(tags.items(), key=lambda kv: (kv[0] not in exact, -freq.get(kv[0], 0), kv[0].count("-"), pos[kv[0]])))
     return {"text": vibe, "tags": tags, "keywords": sorted(keywords)}
 
 

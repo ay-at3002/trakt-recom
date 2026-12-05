@@ -10,8 +10,8 @@ The version in the top entry must equal the `VERSION` file (a test enforces this
 ### Fixed
 - Vibe moods that carried the wrong tags: "hopeful" no longer leads with sports and boxing, "meditative" no longer
   leads with slow-burn-romance, "dreamy" no longer reads as children and family; each now has its own mood. A genre word
-  that is also a mood word ("romance", "mystery", "action") now gets the mood's tags when typed on its own, as it already
-  did inside a longer vibe ("romance" now includes `romcom` and `romantic-drama`). 113 new mood words, mostly everyday ones, join
+  that is also a mood word ("romance", "mystery", "action") now also gets its mood's three strongest tags ("romance" now
+  includes `romantic-drama`), on every path; a tag typed as such ("documentary") is always shown first. 113 new mood words, mostly everyday ones, join
   existing moods ("nervous" -> tense, "lonely" -> sad, "calm" -> cozy), plus new moods for war and anime and
   "documentary" for true stories. Cozy, feel-good and calm now lead with `slice-of-life` instead of the niche anime tag
   `iyashikei` (still included). **Data:** none.

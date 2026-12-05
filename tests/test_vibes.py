@@ -118,9 +118,9 @@ class ResolveTest(unittest.TestCase):
         r = vibes.resolve("western", {"western", "neo-western"})  # exact tag, weight 1: neo-western follows at FAMILY
         self.assertEqual(r["tags"]["western"], 1.0)
         self.assertAlmostEqual(r["tags"]["neo-western"], vibes.FAMILY)
-        r = vibes.resolve("horror", VOCAB)  # "horror" is also a mood word now: its family tags come at the mood's weight
+        r = vibes.resolve("horror", VOCAB)  # also a mood word now, but a genre tag adds only its mood's 3 strongest tags
         self.assertEqual(r["tags"]["horror"], 1.0)
-        self.assertEqual(r["tags"]["folk-horror"], 1.0)
+        self.assertAlmostEqual(r["tags"]["folk-horror"], vibes.FAMILY)
 
     def test_weak_tag_does_not_spread(self):
         r = vibes.resolve("sad", {"drama", "family-drama", "tragedy"})
@@ -306,9 +306,16 @@ class MoodRepairTest(unittest.TestCase):
 
     def test_a_tag_that_is_also_a_mood_word_gets_the_mood_on_every_path(self):
         alone = vibes.resolve_all("romance", [], vibes.KNOWN_TAGS)[0]["tags"]
-        self.assertIn("romcom", alone)  # before: only romance and *-romance
+        self.assertIn("romantic-drama", alone)  # before: only romance and *-romance
+        self.assertNotIn("romcom", alone)  # capped: only the mood's GENRE_MOOD_CAP strongest tags
         self.assertEqual(alone, vibes.resolve_all("romance please", [], vibes.KNOWN_TAGS)[0]["tags"])  # word path agrees
         self.assertIn("detective", vibes.resolve_all("mystery", [], vibes.KNOWN_TAGS)[0]["tags"])
+
+    def test_an_exact_tag_is_shown_first_and_action_keeps_action_comedy(self):
+        vocab = {"documentary": 30, "docudrama": 132, "action": 1728, "one-man-army": 205, "action-hero": 30,
+                 "martial-arts": 150, "kung-fu": 31, "combat": 32, "action-comedy": 8}
+        self.assertEqual(vibes.summary(vibes.resolve_all("documentary", [], vocab), [0])[0]["tags"][0], "documentary")
+        self.assertIn("action-comedy", vibes.summary(vibes.resolve_all("action", [], vocab), [0])[0]["tags"])
 
     def test_everyday_mood_words_resolve(self):
         cases = {"nervous": "thriller", "lonely": "tragedy", "fun": "comedy", "calm": "slice-of-life", "sinister": "horror",
