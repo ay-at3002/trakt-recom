@@ -18,6 +18,7 @@ TYPO_SWAP_LEN = 5     # an adjacent swap is a typo from 5 letters: "scray" -> "s
 TYPO_EDIT_LEN = 6     # one letter added, dropped or changed only from 6 (longer word): "scarf" is not "scary"
 GENRE_MOOD_CAP = 3    # a genre tag typed as a word ("romance") adds only its mood's 3 strongest tags (precision)
 NO_PART = frozenset("post one man making eve based".split())  # tag parts too generic to match alone
+NO_SPREAD = frozenset({"women-s-prison"})  # niche tags a family never pulls in ("prison" does not mean this)
 FIT = 0.5             # a title "fits" a vibe at this weight or more (rows, counts, why-text)
 
 FILLER = set("""a an the and or of to in on with for something some show shows series movie movies film films tv
@@ -181,7 +182,7 @@ _MOODS = [
     # subjects: nouns people name a story by ("shark movies", "cowboy stories", "con artists") -> the tags for them
     _m("shark sharks", {"animal-attack": 1, "creature-feature": 0.8, "survival": 0.6, "disaster": 0.4}),
     _m("animals talking-animals pets pet dog dogs puppy puppies cat cats", {
-        "family": 0.7, "children": 0.6, "computer-animation": 0.6, "hand-drawn-animation": 0.4, "animal-attack": 0.3}),
+        "family": 0.7, "children": 0.6, "computer-animation": 0.6, "hand-drawn-animation": 0.4}),
     _m("racing race races racer motorsport motorsports car cars", {
         "sports": 0.8, "extreme-sports": 0.8, "sports-drama": 0.7, "road-trip": 0.3}),
     _m("cowboy cowboys frontier ranch outlaw outlaws gunslinger", {
@@ -195,7 +196,7 @@ _MOODS = [
         "historical-drama": 0.9, "historical-epic": 0.7, "political-drama": 0.5, "high-fantasy": 0.4}),
     _m("ocean oceans sea seas island islands shipwreck submarine underwater", {
         "survival": 0.7, "disaster": 0.6, "swashbuckler": 0.4, "treasure-hunt": 0.4}),
-    _m("jail jails inmate inmates prison-break jailbreak", {"prison": 1, "women-s-prison": 0.5, "heist": 0.4}),
+    _m("jail jails inmate inmates prison-break jailbreak", {"prison": 1, "heist": 0.4}),
     _m("wedding weddings bride brides marriage", {
         "romcom": 1, "marriage-of-convenience": 0.7, "romantic-drama": 0.5}),
     _m("cop cops police policeman policemen", {
@@ -413,7 +414,7 @@ def resolve(vibe, vocab, keep=frozenset(), freq=None):
         if w < 0.8:  # only strong tags spread, so "sad" (drama 0.5) does not pull in every *-drama
             continue
         for v in ordered:
-            if v != t and t in v.split("-") and "-" not in t:
+            if v != t and t in v.split("-") and "-" not in t and v not in NO_SPREAD:
                 tags[v] = max(tags.get(v, 0.0), w * FAMILY)
     freq = freq or {}
     pos = {t: i for i, t in enumerate(tags)}

@@ -337,6 +337,15 @@ class SubjectPhraseTest(unittest.TestCase):
             self.assertTrue(all(got), (text, got))  # no vibe of the phrase is left with nothing
             self.assertIn(tag, {t for g in got for t in g}, text)
 
+    def test_pets_are_not_horror_and_prison_is_not_exploitation(self):
+        for text in ("dogs", "pets", "cats", "talking animals"):
+            self.assertNotIn("animal-attack", {t for g in self.tags(text) for t in g}, text)
+        vocab = vibes.KNOWN_TAGS | {"prison", "women-s-prison"}
+        for text in ("prison break", "jail", "prison"):
+            got = {t for r in vibes.resolve_all(text, [], vocab) for t in r["tags"]}
+            self.assertIn("prison", got, text)
+            self.assertNotIn("women-s-prison", got, text)
+
     def test_story_words_are_filler_and_generic_tag_parts_do_not_match_alone(self):
         self.assertEqual(vibes.split_vibes("cowboy stories"), ["cowboy"])
         self.assertEqual(vibes.split_vibes("a true story"), ["true story"])  # the phrase still wins

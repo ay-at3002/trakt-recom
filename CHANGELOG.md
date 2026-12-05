@@ -11,7 +11,8 @@ The version in the top entry must equal the `VERSION` file (a test enforces this
 - Vibe subjects: nouns people name a story by now resolve to tags ("shark movies" -> `animal-attack`, "cowboy stories" ->
   `western`, "con artists" -> `heist`, "cop show" -> `police-procedural`, "small town", "prison break", "ninja", "royal",
   "ocean", "wedding", "racing", "talking animals", "casino"). "story", "stories", "tale", "about" and "based" are filler, and
-  generic tag parts ("post", "one", "man") no longer match on their own ("post office" is not post-apocalyptic).
+  generic tag parts ("post", "one", "man") no longer match on their own ("post office" is not post-apocalyptic). Pets
+  never pull in `animal-attack`, and "prison" no longer pulls in the niche `women-s-prison` tag.
   **Data:** none.
 
 ### Fixed
