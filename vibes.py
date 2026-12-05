@@ -17,11 +17,13 @@ MAX_VIBES = 6
 TYPO_SWAP_LEN = 5     # an adjacent swap is a typo from 5 letters: "scray" -> "scary"
 TYPO_EDIT_LEN = 6     # one letter added, dropped or changed only from 6 (longer word): "scarf" is not "scary"
 GENRE_MOOD_CAP = 3    # a genre tag typed as a word ("romance") adds only its mood's 3 strongest tags (precision)
+NO_PART = frozenset("post one man making eve based".split())  # tag parts too generic to match alone
+NO_SPREAD = frozenset({"women-s-prison"})  # niche tags a family never pulls in ("prison" does not mean this)
 FIT = 0.5             # a title "fits" a vibe at this weight or more (rows, counts, why-text)
 
 FILLER = set("""a an the and or of to in on with for something some show shows series movie movies film films tv
     that this i im want wanna like really very kinda kind sort bit little more most vibe vibes mood feel feeling type
-    please me my give get anything stuff your worthy""".split())
+    please me my give get anything stuff your worthy story stories tale tales about based""".split())
 
 
 def _m(aliases, tags, keywords=()):
@@ -177,6 +179,29 @@ _MOODS = [
         "supernatural": 1, "paranormal": 1, "haunting": 0.9, "haunted-house": 0.9, "occult": 0.8,
         "paranormal-investigation": 0.9, "supernatural-horror": 0.8, "urban-fantasy": 0.6, "witch": 0.6, "demon": 0.6}),
     _m("short quick", {"sitcom": 0.6, "sketch-comedy": 0.6, "stand-up-comedy": 0.5, "horror-anthology": 0.4}),
+    # subjects: nouns people name a story by ("shark movies", "cowboy stories", "con artists") -> the tags for them
+    _m("shark sharks", {"animal-attack": 1, "creature-feature": 0.8, "survival": 0.6, "disaster": 0.4}),
+    _m("animals talking-animals pets pet dog dogs puppy puppies cat cats", {
+        "family": 0.7, "children": 0.6, "computer-animation": 0.6, "hand-drawn-animation": 0.4}),
+    _m("racing race races racer motorsport motorsports car cars", {
+        "sports": 0.8, "extreme-sports": 0.8, "sports-drama": 0.7, "road-trip": 0.3}),
+    _m("cowboy cowboys frontier ranch outlaw outlaws gunslinger", {
+        "western": 1, "neo-western": 0.9, "spaghetti-western": 0.7}),
+    _m("small-town smalltown village", {
+        "slice-of-life": 0.7, "family-drama": 0.6, "neo-western": 0.4, "murder-mystery": 0.4}),
+    _m("con-artist con-artists conman conmen grifter grifters scam scams swindle swindler", {
+        "heist": 1, "comedy-thriller": 0.5, "undercover": 0.4, "organized-crime": 0.3}),
+    _m("ninja ninjas", {"martial-arts": 1, "kung-fu": 0.7, "samurai": 0.6, "assassin": 0.6}),
+    _m("royal royals royalty king kings queen queens kingdom monarchy palace", {
+        "historical-drama": 0.9, "historical-epic": 0.7, "political-drama": 0.5, "high-fantasy": 0.4}),
+    _m("ocean oceans sea seas island islands shipwreck submarine underwater", {
+        "survival": 0.7, "disaster": 0.6, "swashbuckler": 0.4, "treasure-hunt": 0.4}),
+    _m("jail jails inmate inmates prison-break jailbreak", {"prison": 1, "heist": 0.4}),
+    _m("wedding weddings bride brides marriage", {
+        "romcom": 1, "marriage-of-convenience": 0.7, "romantic-drama": 0.5}),
+    _m("cop cops police policeman policemen", {
+        "police-procedural": 1, "buddy-cop": 0.9, "crime-investigation": 0.8, "undercover": 0.5}),
+    _m("casino casinos gambling gambler poker", {"heist": 0.7, "organized-crime": 0.5}),
     _m("romantic-comedy romantic-comedies rom-com rom-coms romcoms", {
         "romcom": 1, "romance": 0.7, "friends-to-lovers": 0.7, "rivals-to-lovers": 0.7, "workplace-romance": 0.7,
         "screwball-comedy": 0.6, "comedy": 0.4}),
@@ -237,7 +262,7 @@ def _knows(w, known):
     """True when the word is a lexicon word, a tag in `known`, a plural of one, or one part of a tag ("robot")."""
     forms = _singulars(w)
     return any(f in known or f in LEXICON for f in (w, *forms)) or (
-        len(forms[0]) > 2 and any(f in t.split("-") for f in forms for t in known))
+        len(forms[0]) > 2 and any(f in t.split("-") for f in forms if f not in NO_PART for t in known))
 
 
 def _typo_kind(a, b):
@@ -379,7 +404,7 @@ def resolve(vibe, vocab, keep=frozenset(), freq=None):
                     _merge(tags, _strongest(mood, GENRE_MOOD_CAP) if cand in vocab else mood)
                     keywords |= set(LEXICON[cand]["keywords"]); hit = True
             if not hit:
-                parts = {t: PART for t in ordered if len(s) > 2 and any(f in t.split("-") for f in forms)}
+                parts = {t: PART for t in ordered if len(s) > 2 and any(f in t.split("-") for f in forms if f not in NO_PART)}
                 if parts:
                     _merge(tags, parts); hit = True
             if not hit and len(s) > 2:
@@ -389,7 +414,7 @@ def resolve(vibe, vocab, keep=frozenset(), freq=None):
         if w < 0.8:  # only strong tags spread, so "sad" (drama 0.5) does not pull in every *-drama
             continue
         for v in ordered:
-            if v != t and t in v.split("-") and "-" not in t:
+            if v != t and t in v.split("-") and "-" not in t and v not in NO_SPREAD:
                 tags[v] = max(tags.get(v, 0.0), w * FAMILY)
     freq = freq or {}
     pos = {t: i for i, t in enumerate(tags)}

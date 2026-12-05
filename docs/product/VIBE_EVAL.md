@@ -27,6 +27,20 @@ Two limits of `bin/vibe-eval` (the dev set): it does not pass `text_words`, so t
 is covered only by unit tests (one of them engine-level); and it orders equal-weight tags by `tag_counts` from Trakt's
 public lists, while the app orders them by the counts of its own candidate pool, so the tags the app shows can differ.
 
+## Update: subject phrases (QA class b)
+
+Short noun-plus-noun subject phrases often resolved to nothing when neither noun was a mood or tag word. Added 13
+hand-written subject entries (sharks, animals and pets, racing and cars, cowboys, small town, con artists, ninjas,
+royalty, the sea and islands, jail and prison breaks, weddings, cops, casinos); "story", "stories", "tale", "about", "based" are
+filler ("based on a true story" no longer shows a dead "based" vibe); tag parts too generic to match alone ("post", "one", "man", "making", "eve", "based") are ignored. The dev set has
+no subject-phrase terms, so it is unchanged (recall 0.791, P@3 0.690, P@6 0.441). **Held-out v2 (QA): recall 0.566 ->
+0.570 (one more term resolved), P@3 0.509 flat, P@6 0.339 -> 0.342; precision over tags shown 0.521 -> 0.514.** The gain
+is within one term, so most subject entries are not exercised by the held-out set. QA's blind check of the 13 entries
+found 2 wrong (pets pulled in `animal-attack`; prison pulled in `women-s-prison`); both tags are removed, and
+`women-s-prison` is no longer spread to from `prison`. On QA's new private subject and format set, subject recall went
+0.39 -> 0.49 with precision up. The small dip in shown-precision is not
+yet traced (either the filler words or the generic tag parts).
+
 ## Update: lexicon mood repair
 
 Fixed on main's lexicon: "hopeful" led with sports and boxing, "meditative" with slow-burn-romance, "dreamy" with children
