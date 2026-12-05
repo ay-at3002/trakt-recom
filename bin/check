@@ -60,11 +60,29 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
   for p in .env .env.local tokens.json tokens.json.tmp feedback.json feedback.json.v1.bak cache/x.json .run/recom.log key.pem; do
     git check-ignore -q "$p" || { echo "FAIL: $p is not git-ignored"; exit 1; }
   done
-  echo "ok: no secret-named file is tracked, staged or loose; 9 sample paths are git-ignored. Contents and history are not scanned."
+  echo "ok: no secret-named file is tracked, staged or loose; 9 sample paths are git-ignored."
 else
   echo "FAIL: not a git repository, so the secrets guard cannot run"; exit 1
 fi
 
+step "Staged content scan"
+# The staged diff must not contain the local Trakt client ID or anything shaped like an OAuth token or API key.
+added="$(git diff --cached --no-color -U0 | grep -E '^\+' | grep -vE '^\+\+\+' || true)"
+cid="$( [ -f .env ] && sed -n 's/^TRAKT_CLIENT_ID=//p' .env | tr -d '"'"'"' \r' || true)"
+if [ -n "$cid" ] && printf '%s' "$added" | grep -qF "$cid"; then echo "FAIL: the staged diff contains the Trakt client ID from .env"; exit 1; fi
+if printf '%s' "$added" | grep -qE '"(access|refresh)_token"[[:space:]]*:[[:space:]]*"[A-Za-z0-9_-]{20,}"|sk-ant-[A-Za-z0-9_-]{10,}|gh[pousr]_[A-Za-z0-9]{30,}'; then
+  echo "FAIL: the staged diff contains something shaped like a token or API key"; exit 1
+fi
+echo "ok: staged diff has no client ID, token or API key (git history is not scanned)"
+
+step "README freshness"
+# Warn (never block) when code or behaviour changes are staged without a README.md change.
+staged="$(git diff --cached --name-only)"
+if printf '%s\n' "$staged" | grep -qE '\.py$|^static/.*\.(js|html|css)$|^bin/' && ! printf '%s\n' "$staged" | grep -qx 'README.md'; then
+  echo "WARNING: code changed but README.md is not staged. Check whether the README needs an update."
+else
+  echo "ok"
+fi
 }
 
 case "${1:-all}" in

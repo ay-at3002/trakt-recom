@@ -7,9 +7,11 @@ It runs on your own machine. The server uses only the Python 3 standard library.
 
 Recom never writes to your Trakt account. Like, not for me and already seen are stored locally in `feedback.json`.
 
-Work in progress when this file was revised: a title details dialog (a plain click on a poster, title, the hero or a search result opens
-it in the page; a modified click still opens Trakt in a new tab). Its markup, script and the extra search fields exist, but its CSS rules
-were not written yet and it has not been looked at in a browser (UNVERIFIED).
+A plain click on a poster, title, the hero or a search result opens a title details dialog in the page (overview, tags, the
+match breakdown and feedback buttons); a modified click (Cmd/Ctrl/middle click) opens Trakt in a new tab.
+
+Source: https://github.com/ay-at3002/trakt-recom (public). Local data and credentials never leave your machine; see Privacy and
+Contributing.
 
 ## Requirements
 
@@ -54,7 +56,7 @@ it and `http://[::1]:5173` is refused. A request that carries any other `Host` h
 | `bin/recom stop`, `status` | Check that the pid file belongs to this repo's `server.py` first (a stale pid file is removed and nothing is signalled), then stop (waiting up to 5 s) or report pid and version. |
 | `bin/recom logs`, `logs -n N` | Follow the log, or print the last N lines and return. |
 | `bin/recom backup` | Copies `feedback.json` (the only data Recom cannot rebuild) to `~/Backups/recom/` (override with `RECOM_BACKUP_DIR`), mode 0600, keeps the last 5. Refuses a directory inside the repo and refuses a file that Recom itself would not load (corrupt, malformed or newer), so a bad file never replaces a good backup. |
-| `bin/check`, `bin/check py`, `js`, `secrets` | Pre-commit checks, stopping at the first failure: Python tests plus a compile check (`py`), `node --check` on the JS files plus the JS unit tests (`js`), and a secrets guard (`secrets`; needs `git`). With no argument it runs all three (needs `node` and `git`). The guard fails if a secret-named file (`.env*`, `tokens*.json`, `feedback.json*`, `*.pem`, `*.bak`, `*.tmp`, `cache/`, `.run/`) is tracked, staged, or untracked and not ignored, and checks that nine sample paths are git-ignored. It does not read file contents or history. |
+| `bin/check`, `bin/check py`, `js`, `secrets` | Pre-commit checks, stopping at the first failure: Python tests plus a compile check (`py`), `node --check` on the JS files plus the JS unit tests (`js`), and a secrets guard (`secrets`; needs `git`). With no argument it runs all three (needs `node` and `git`). The guard fails if a secret-named file (`.env*`, `tokens*.json`, `feedback.json*`, `*.pem`, `*.bak`, `*.tmp`, `cache/`, `.run/`) is tracked, staged, or untracked and not ignored, and checks that nine sample paths are git-ignored. It then scans the staged diff and fails if it contains the Trakt client ID from `.env`, an OAuth token, or something shaped like an API key. Last, it warns (without failing) when code under `*.py`, `static/` or `bin/` is staged without a `README.md` change. It does not scan git history. |
 | `bin/check install-hook` | Installs `bin/check` as the git pre-commit hook; refuses to overwrite an existing hook. |
 
 `.run/`, `cache/`, `tokens.json`, `feedback.json` and the other local files are in `.gitignore`.
@@ -115,6 +117,17 @@ taste memory.
 Recom uses Trakt but is not endorsed or certified by Trakt. Licences for the bundled files are in
 `static/notices.txt` (also linked from the About dialog).
 
+## Licence and Trakt terms
+
+Recom's own code and docs are under the [MIT licence](LICENSE). Bundled files keep their own licences (Alpine.js MIT, Figtree
+SIL OFL 1.1; see `static/notices.txt`).
+
+Trakt's rules still apply to anyone running it. Each user registers their own Trakt API app and uses it for personal,
+non-commercial use (Trakt Terms of Use section 5 and the API Use Policy). The repo holds no Trakt data, posters or artwork:
+`cache/` is git-ignored and test fixtures are synthetic. Do not commit or redistribute cached Trakt data or images, and do not use
+the Trakt logo as Recom's identity. The name "Recom for Trakt" only says which service it works with. The UI's Trakt-like colour
+scheme is an open trade-dress question (see `docs/product/COMPLIANCE.md`).
+
 ## Troubleshooting
 
 | Symptom | Cause |
@@ -127,6 +140,14 @@ Recom uses Trakt but is not endorsed or certified by Trakt. Licences for the bun
 | "feedback limit reached" (HTTP 409) | At most 5000 feedback entries per kind. Clear some entries (undo, or restore from the hidden titles list). |
 | `bin/recom start` says the port is in use | Another process holds port 5173; the port is fixed. `lsof -nP -iTCP:5173 -sTCP:LISTEN` shows it. |
 | `bin/check` stops at the Python tests | The failing tests listed under Tests, until they are fixed. |
+
+## Contributing
+
+- Branch from `main` (`feat/...`, `fix/...`, `chore/...`), push the branch and open a pull request into `main`. Keep `main` releasable.
+- Run `bin/check install-hook` once per clone. The hook runs `bin/check` on every commit: tests, the secrets guard, a scan of the
+  staged diff for the client ID, tokens and API keys, and a reminder when code changes without a README update.
+- Never commit `.env`, `tokens*.json`, `feedback.json`, `cache/` or `.run/`. They are git-ignored and the hook refuses them.
+- Update this README in the same change whenever behaviour, setup, scripts or endpoints change.
 
 ## Docs
 

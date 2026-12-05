@@ -469,7 +469,30 @@ class BinScriptsTest(unittest.TestCase):
         self.init_git()
         r = self.run_check("secrets")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("Contents and history are not scanned", r.stdout)
+        self.assertIn("git history is not scanned", r.stdout)
+
+    def test_secrets_guard_blocks_client_id_and_tokens_in_the_staged_diff(self):
+        self.init_git()
+        (self.repo / ".env").write_text("TRAKT_CLIENT_ID=abc123clientidvalue\n")
+        # Fakes are built by concatenation so this file itself passes the scan it tests.
+        cases = {"client ID": "id = 'abc123clientidvalue'\n",
+                 "token": '{"access' + '_token": "' + "0123456789" * 3 + '"}\n',
+                 "API key": "key = 'sk-" + "ant-api03-" + "abcdefghijkl'\n"}
+        for label, body in cases.items():
+            (self.repo / "leak.py").write_text(body)
+            self.git("add", "leak.py")
+            r = self.run_check("secrets")
+            self.assertNotEqual(r.returncode, 0, label)
+            self.assertIn("FAIL: the staged diff contains", r.stdout, label)
+            self.git("rm", "-q", "--cached", "leak.py")
+
+    def test_readme_freshness_warns_but_does_not_fail(self):
+        self.init_git()
+        (self.repo / "app.py").write_text("x = 1\n")
+        self.git("add", "app.py")
+        r = self.run_check("secrets")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("WARNING: code changed but README.md is not staged", r.stdout)
 
     def test_secrets_guard_flags_tracked_and_loose_secret_names(self):
         self.init_git()
