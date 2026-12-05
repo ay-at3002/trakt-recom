@@ -64,6 +64,12 @@ Caveats: the woff2 files are Google Fonts subsets (latin and latin-ext) of the v
 4. Add a README section: Trakt policy summary, the 30-day inactivity deletion risk, and "delete `cache/` if you stop using Trakt".
 5. Add a short privacy note in About or README: what is stored locally (`tokens.json`, `feedback.json`, `cache/`), that nothing is sent anywhere but Trakt and its image CDN, how to disconnect (revoke the app at Trakt and delete `tokens.json`), how to delete local data.
 6. Pick a licence for Recom itself (there is no LICENSE file), or state "all rights reserved, personal use". Needed before any sharing.
+   DONE 2026-12-05: MIT (`LICENSE`), scoped to Recom's own code and docs. The repo went public at github.com/ay-at3002/trakt-recom.
+   Trakt Terms of Use (app.trakt.tv/terms, last updated 2026-10-27) were read in full that day. They govern use of Trakt's services
+   and content: personal, non-commercial use (section 5), no redistribution of Trakt Contents, no use of Trakt trademarks or trade
+   dress without permission. Nothing in them forbids publishing the source of a client that each user runs with their own API app.
+   Holds because the repo contains no Trakt data or artwork, uses no Trakt logo, and carries the not-endorsed line.
+   Still open: the Branding Guide check of the "for Trakt" name (page was not reachable earlier).
 7. Do not add the Trakt logo unless the approved Branding Guide asset is used unmodified. Current text-only use is compliant.
 8. Verify and, only if needed, fix image caching: inspect `Cache-Control` on one poster from `media.trakt.tv`. If it is short or absent, add a small local disk cache or a proxy route so images are cached as the policy requires.
 9. Keep `cache/`, `tokens.json` and `feedback.json` out of any release artefact (already in .gitignore).
