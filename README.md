@@ -146,6 +146,12 @@ What contacts the network:
 - **Trakt's poster and artwork CDN** (`*.trakt.tv`), from your browser: poster, fanart and logo images. The page's
   Content-Security-Policy allows images only from itself, `*.trakt.tv` and `data:`, and sends no Referer.
 
+The local API: Recom assumes one user on a machine they control. The server answers on `localhost` only and checks the
+Host and Origin of each request. Every `/api/*` request (the page's own fetches send it) must also carry an
+`X-Recom: 1` header; a request without it gets a 403, so `curl localhost:5173/api/recs` needs `-H 'X-Recom: 1'`. Anything
+else running as you on the same machine can still call the API; that is outside what a local-first tool protects against.
+Outbound requests to Trakt do not follow redirects, so your token and client id are only ever sent to `api.trakt.tv`.
+
 What does not:
 
 - No analytics, telemetry or event log (a local event log is planned, not built).

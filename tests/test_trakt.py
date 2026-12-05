@@ -102,6 +102,44 @@ class TraktTest(unittest.TestCase):
             trakt.call = orig
 
 
+class RedirectTest(unittest.TestCase):
+    """Credentials must never be re-sent to wherever a redirect points."""
+
+    def test_a_redirect_is_not_followed_and_sends_no_credentials_elsewhere(self):
+        import http.server
+        seen = []
+
+        class Target(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append(dict(self.headers))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"{}")
+            log_message = lambda *a: None
+
+        target = http.server.HTTPServer(("127.0.0.1", 0), Target)
+
+        class Redirector(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(302)
+                self.send_header("Location", f"http://127.0.0.1:{target.server_port}/stolen")
+                self.end_headers()
+            log_message = lambda *a: None
+
+        origin = http.server.HTTPServer(("127.0.0.1", 0), Redirector)
+        for srv in (target, origin):
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            self.addCleanup(srv.server_close)
+            self.addCleanup(srv.shutdown)
+        saved = (trakt.API, trakt.client_id)
+        trakt.API, trakt.client_id = f"http://127.0.0.1:{origin.server_port}", lambda: "client-id-value"
+        self.addCleanup(lambda: setattr(trakt, "API", saved[0]) or setattr(trakt, "client_id", saved[1]))
+        with self.assertRaises(urllib.error.HTTPError) as cm:
+            trakt.call("/x", token="secret-token")
+        self.assertEqual(cm.exception.code, 302)
+        self.assertEqual(seen, [], "the redirect target must never be contacted")
+
+
 class SyncFailureTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -154,8 +192,9 @@ class SyncFailureTest(unittest.TestCase):
             if len(calls) <= fail_times:
                 raise urllib.error.HTTPError("u", 429, "x", {"Retry-After": retry_after}, None)
             return Resp()
-        saved = (trakt.urllib.request.urlopen, trakt._sleep, trakt.request, trakt.client_id)
-        trakt.urllib.request.urlopen, trakt._sleep, trakt.client_id = fake, slept.append, (lambda: "cid")
+        saved = (trakt._opener, trakt._sleep, trakt.request, trakt.client_id)
+        trakt._opener = type("FakeOpener", (), {"open": staticmethod(fake)})()
+        trakt._sleep, trakt.client_id = slept.append, (lambda: "cid")
         trakt.request = self.orig[6]  # the real request(), not the stub installed by setUp
         try:
             try:
@@ -163,7 +202,7 @@ class SyncFailureTest(unittest.TestCase):
             except urllib.error.HTTPError as e:
                 return e, calls, slept
         finally:
-            trakt.urllib.request.urlopen, trakt._sleep, trakt.request, trakt.client_id = saved
+            trakt._opener, trakt._sleep, trakt.request, trakt.client_id = saved
 
     def test_429_is_retried_once_after_retry_after(self):
         result, calls, slept = self.run_with_429s("2", 1)

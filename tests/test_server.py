@@ -79,6 +79,9 @@ class ServerTest(unittest.TestCase):
     # ---- helpers ----
     def req(self, method, path, body=None, headers=None, host=DEFAULT):
         h = dict(headers or {})
+        if path.startswith("/api/") and "X-Recom" not in h:
+            h["X-Recom"] = "1"          # what the app's own fetches send; pass {"X-Recom": None} to omit it
+        h = {k: v for k, v in h.items() if v is not None}
         if host is DEFAULT:
             h["Host"] = f"localhost:{self.port}"
         elif host is not False:
@@ -425,6 +428,55 @@ class ServerTest(unittest.TestCase):
                 r, raw = self.req("GET", path, headers=headers)
                 self.assertEqual((r.status, json.loads(raw)["error"]), (403, "cross-site request blocked"), (headers, path))
 
+    def test_api_requires_the_x_recom_header(self):
+        def forbidden(*a, **k):
+            raise AssertionError("engine reached without the X-Recom header")
+        for name in ("sync", "recommend", "insights", "search", "load"):
+            self.patch(engine, name, forbidden)
+        self.patch(trakt, "access_token", forbidden)
+        body = {"kind": "shows", "id": 1, "action": "like", "tags": [], "title": "T"}
+        for bad in (None, "0", "", "true"):
+            hdr = {"X-Recom": bad}  # None omits the header
+            for path in ("/api/recs", "/api/insights", "/api/search?q=abc", "/api/status"):
+                r, raw = self.req("GET", path, headers=hdr)
+                self.assertEqual((r.status, json.loads(raw)["error"]), (403, "missing X-Recom header"), (bad, path))
+            r, raw = self.post(body, headers=hdr)
+            self.assertEqual((r.status, json.loads(raw)["error"]), (403, "missing X-Recom header"), bad)
+        self.assertFalse(feedback.FILE.exists(), "a header-less POST must not write feedback")
+
+    def test_pages_and_static_files_do_not_need_the_header(self):
+        for path in ("/", "/static/app.js", "/favicon.svg"):
+            self.assertEqual(self.req("GET", path, headers={"X-Recom": None})[0].status, 200, path)
+        self.assertEqual(self.req("GET", "/login", headers={"X-Recom": None})[0].status, 302)
+        r, _ = self.req("GET", "/callback?code=c&state=unknown", headers={"X-Recom": None})
+        self.assertEqual(r.status, 400)  # reaches the handler; trakt.tv redirects here without our header
+
+    def test_every_fetch_to_the_api_sends_the_header(self):
+        root = Path(__file__).resolve().parent.parent / "static"
+        found = 0
+        for name in ("app.js", "index.html"):
+            text = (root / name).read_text()
+            for m in re.finditer(r"fetch\(\s*[\"']/api/", text):
+                depth, i = 1, m.end()
+                while depth:  # the call's own parentheses
+                    depth += {"(": 1, ")": -1}.get(text[i], 0)
+                    i += 1
+                found += 1
+                self.assertRegex(text[m.start():i], r"X-Recom|API_HEADERS", f"{name}: {text[m.start():m.start() + 70]}")
+        self.assertGreaterEqual(found, 7)  # status, recs, insights, search, feedback in app.js; status and recs in index.html
+
+    def test_vibe_inputs_are_capped(self):
+        seen = {}
+        self.patch(engine, "recommend", lambda kind, **kw: seen.update(kw) or {"rows": [], "profile": {}, "hidden": [], "chips": [],
+                                                                                "profile_url": None, "metrics": {}, "vibe": []})
+        chips = ",".join(["x" * 500] + [f"c{i}" for i in range(20)])
+        status, _ = self.get_json(f"/api/recs?kind=shows&vibe={'v' * 1000}&chips={chips}")
+        self.assertEqual(status, 200)
+        self.assertEqual(len(seen["vibe_text"]), 200)
+        self.assertEqual(len(seen["vibe_chips"]), 10)
+        self.assertEqual(seen["vibe_chips"][0], "x" * server.MAX_CHIP)
+        self.assertTrue(all(len(c) <= server.MAX_CHIP for c in seen["vibe_chips"]))
+
     def test_same_origin_requests_pass(self):
         for headers in ({"Sec-Fetch-Site": "same-origin"}, {"Sec-Fetch-Site": "none"}, {"Origin": server.ORIGIN}, {}):
             self.assertEqual(self.req("GET", "/api/recs", headers=headers)[0].status, 200, headers)
@@ -496,14 +548,14 @@ class ServerTest(unittest.TestCase):
     def test_feedback_length_mismatch_and_stalled_clients_do_not_hang(self):
         s = socket.create_connection(("127.0.0.1", self.port), timeout=5)
         s.sendall((f"POST /api/feedback HTTP/1.1\r\nHost: localhost:{self.port}\r\nOrigin: {server.ORIGIN}\r\n"
-                   "Content-Type: application/json\r\nContent-Length: 100\r\n\r\n{}").encode())
+                   "X-Recom: 1\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{}").encode())
         s.shutdown(socket.SHUT_WR)  # declared 100 bytes, sent 2, then closed
         self.assertIn(b" 400 ", s.recv(4096).split(b"\r\n")[0])
         s.close()
         server.Handler.timeout = 0.1
         s = socket.create_connection(("127.0.0.1", self.port), timeout=5)
         s.sendall((f"POST /api/feedback HTTP/1.1\r\nHost: localhost:{self.port}\r\nOrigin: {server.ORIGIN}\r\n"
-                   "Content-Type: application/json\r\nContent-Length: 50\r\n\r\n").encode())
+                   "X-Recom: 1\r\nContent-Type: application/json\r\nContent-Length: 50\r\n\r\n").encode())
         started = time.time()
         with self.quiet():
             s.recv(4096)  # the server gives up on the stalled body instead of pinning a thread
