@@ -1,0 +1,245 @@
+{
+ "version": 1,
+ "model": "BAAI/bge-small-en-v1.5",
+ "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+ "min_sim": 0.8,
+ "margin": 0.03,
+ "words": {
+  "absurdist": {
+   "alias": "absurd",
+   "score": 0.84
+  },
+  "amusing": {
+   "alias": "humor",
+   "score": 0.866
+  },
+  "ancient-world": {
+   "alias": "ancient",
+   "score": 0.855
+  },
+  "bleakest": {
+   "alias": "bleak",
+   "score": 0.89
+  },
+  "bone-chilling": {
+   "alias": "chilling",
+   "score": 0.873
+  },
+  "calming": {
+   "alias": "soothing",
+   "score": 0.916
+  },
+  "comical": {
+   "alias": "comedic",
+   "score": 0.927
+  },
+  "competitive": {
+   "alias": "competition",
+   "score": 0.889
+  },
+  "contemplative": {
+   "alias": "meditative",
+   "score": 0.8
+  },
+  "creepiest": {
+   "alias": "creepy",
+   "score": 0.884
+  },
+  "cruel": {
+   "alias": "brutal",
+   "score": 0.843
+  },
+  "cryptic": {
+   "alias": "mysterious",
+   "score": 0.81
+  },
+  "cursed": {
+   "alias": "grim",
+   "score": 0.831
+  },
+  "delightful": {
+   "alias": "charming",
+   "score": 0.861
+  },
+  "detective-story": {
+   "alias": "detective",
+   "score": 0.909
+  },
+  "devastating": {
+   "alias": "heartbreaking",
+   "score": 0.81
+  },
+  "downbeat": {
+   "alias": "offbeat",
+   "score": 0.867
+  },
+  "dreamlike": {
+   "alias": "dreamy",
+   "score": 0.861
+  },
+  "eccentric": {
+   "alias": "odd",
+   "score": 0.808
+  },
+  "enigmatic": {
+   "alias": "mysterious",
+   "score": 0.827
+  },
+  "ghostly": {
+   "alias": "ghost",
+   "score": 0.943
+  },
+  "grandiose": {
+   "alias": "grand",
+   "score": 0.817
+  },
+  "grimy": {
+   "alias": "grim",
+   "score": 0.902
+  },
+  "gut-wrenching": {
+   "alias": "heartbreaking",
+   "score": 0.83
+  },
+  "heart-pounding": {
+   "alias": "intense",
+   "score": 0.803
+  },
+  "heart-wrenching": {
+   "alias": "heartbreaking",
+   "score": 0.838
+  },
+  "joyful": {
+   "alias": "feelgood",
+   "score": 0.821
+  },
+  "kid-friendly": {
+   "alias": "family-friendly",
+   "score": 0.898
+  },
+  "laugh-out-loud": {
+   "alias": "hilarious",
+   "score": 0.825
+  },
+  "lovers": {
+   "alias": "love",
+   "score": 0.836
+  },
+  "lovey-dovey": {
+   "alias": "lovey",
+   "score": 0.871
+  },
+  "mobster": {
+   "alias": "mob",
+   "score": 0.88
+  },
+  "motivating": {
+   "alias": "motivational",
+   "score": 0.859
+  },
+  "optimistic": {
+   "alias": "hopeful",
+   "score": 0.897
+  },
+  "peaceful": {
+   "alias": "soothing",
+   "score": 0.866
+  },
+  "peculiar": {
+   "alias": "strange",
+   "score": 0.872
+  },
+  "possessed": {
+   "alias": "haunting",
+   "score": 0.807
+  },
+  "ridiculous": {
+   "alias": "absurd",
+   "score": 0.916
+  },
+  "riveting": {
+   "alias": "gripping",
+   "score": 0.809
+  },
+  "robotic": {
+   "alias": "robots",
+   "score": 0.918
+  },
+  "savage": {
+   "alias": "brutal",
+   "score": 0.824
+  },
+  "scariest": {
+   "alias": "scary",
+   "score": 0.858
+  },
+  "schlock": {
+   "alias": "schlocky",
+   "score": 0.908
+  },
+  "sensual": {
+   "alias": "romantic",
+   "score": 0.809
+  },
+  "serene": {
+   "alias": "soothing",
+   "score": 0.824
+  },
+  "sleuthing": {
+   "alias": "sleuth",
+   "score": 0.879
+  },
+  "somber": {
+   "alias": "melancholy",
+   "score": 0.865
+  },
+  "spine-chilling": {
+   "alias": "chilling",
+   "score": 0.898
+  },
+  "spookiest": {
+   "alias": "spooky",
+   "score": 0.901
+  },
+  "swoon": {
+   "alias": "swoony",
+   "score": 0.943
+  },
+  "taut": {
+   "alias": "tense",
+   "score": 0.822
+  },
+  "tearful": {
+   "alias": "tearjerker",
+   "score": 0.805
+  },
+  "teary": {
+   "alias": "tearjerker",
+   "score": 0.811
+  },
+  "tensest": {
+   "alias": "tense",
+   "score": 0.879
+  },
+  "tension": {
+   "alias": "tense",
+   "score": 0.844
+  },
+  "uncanny": {
+   "alias": "surreal",
+   "score": 0.827
+  },
+  "voyage": {
+   "alias": "journey",
+   "score": 0.831
+  },
+  "weepy": {
+   "alias": "crying",
+   "score": 0.804
+  },
+  "wizardry": {
+   "alias": "wizards",
+   "score": 0.849
+  }
+ }
+}

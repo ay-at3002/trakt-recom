@@ -8,7 +8,10 @@ title, tagline and overview. A resolved tag also pulls in its family ("horror" -
 A title's score for one vibe is the best weight among its tags (or KEYWORD_HIT for a keyword in its text). Its overall
 vibe score is the mean over vibes, so titles that fit every vibe rank first. Pure functions, standard library only.
 """
+import json
+import math
 import re
+from pathlib import Path
 
 KEYWORD_HIT = 0.5     # a vibe word found only in the overview counts for less than a matching tag
 FAMILY = 0.9          # "horror" -> "folk-horror": nearly as good as the tag itself
@@ -188,6 +191,48 @@ for aliases, tags, kws in _MOODS:
     entry = {"tags": tags, "keywords": kws}
     for a in aliases.split():
         LEXICON.setdefault(a, entry)
+BASE_ALIASES = frozenset(LEXICON)  # the hand-written aliases; typo targets and the synonym table's only valid targets
+
+SYNONYMS_FILE = Path(__file__).resolve().parent / "vibe_synonyms.json"
+SYNONYMS_MAX_BYTES = 256 * 1024
+SYNONYMS_MAX_ENTRIES = 2000
+_WORD = re.compile(r"[a-z][a-z0-9-]{1,39}")
+
+
+def _reject_constant(name):
+    raise ValueError(f"{name} is not allowed")
+
+
+def load_synonyms(path=SYNONYMS_FILE):
+    """vibe_synonyms.json -> {word: alias}. Built offline by tools/build_vibe_synonyms.py; read here with stdlib json
+    only. Anything wrong with the file (missing, too big, not JSON, wrong shape) gives {} and vibes work as before; a
+    bad entry is skipped. A word maps only to a hand-written alias and never replaces one. Only "words" is read: the
+    model and revision fields are provenance and are never used as a path, command or URL."""
+    try:
+        with open(path, "rb") as f:
+            raw = f.read(SYNONYMS_MAX_BYTES + 1)
+        if len(raw) > SYNONYMS_MAX_BYTES:
+            return {}
+        doc = json.loads(raw.decode("utf-8"), parse_constant=_reject_constant)
+    except (OSError, ValueError, UnicodeDecodeError, RecursionError):
+        return {}
+    words = doc.get("words") if isinstance(doc, dict) and doc.get("version") == 1 else None
+    if not isinstance(words, dict):
+        return {}
+    out = {}
+    for word, val in list(words.items())[:SYNONYMS_MAX_ENTRIES]:
+        alias = val.get("alias") if isinstance(val, dict) else None
+        score = val.get("score") if isinstance(val, dict) else None
+        if (isinstance(word, str) and _WORD.fullmatch(word) and word not in BASE_ALIASES
+                and isinstance(alias, str) and alias in BASE_ALIASES
+                and isinstance(score, float) and math.isfinite(score) and 0.0 <= score <= 1.0):
+            out[word] = alias
+    return out
+
+
+SYNONYMS = load_synonyms()
+for _w, _a in SYNONYMS.items():  # "spine-chilling" -> the entry of "chilling"; never overrides a hand-written alias
+    LEXICON.setdefault(_w, LEXICON[_a])
 
 
 def _norm(text):
@@ -243,7 +288,7 @@ def _correct(w, known, keep=frozenset()):
     "stone" stays "stone", not "stoner". Pure stdlib, no model."""
     if len(w) < TYPO_SWAP_LEN or w in FILLER or not w.isalpha() or w in keep or _knows(w, known):
         return w
-    aliases = sorted(a for a in LEXICON if "-" not in a and a[:1] == w[0])
+    aliases = sorted(a for a in BASE_ALIASES if "-" not in a and a[:1] == w[0])
     parts = sorted({p for t in known for p in t.split("-") if p[:1] == w[0]} - set(aliases))
     for cand in aliases + parts:
         kind = _typo_kind(w, cand)

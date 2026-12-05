@@ -7,6 +7,13 @@ The version in the top entry must equal the `VERSION` file (a test enforces this
 
 ## Unreleased
 
+### Added
+- Vibe synonym table (`vibe_synonyms.json`, 59 words such as "spine-chilling", "ghostly", "optimistic", "sleuthing"):
+  each word reads as an existing hand-written mood word. Built offline by `tools/build_vibe_synonyms.py` with the BAAI
+  bge-small-en-v1.5 embedding model (MIT; notice in `static/notices.txt`); the server and `vibes.py` read only the JSON,
+  with the standard library, and never import torch or transformers (a test checks). A word maps only when it is close to
+  one mood word and clearly closer to it than to any other mood. **Data:** none.
+
 ### Changed
 - Vibe tags of equal weight are shown most common first (by how many candidate titles carry them), then general before
   specific. A word that appears in any candidate's title, tagline or overview is never typo-corrected, so "stone age" is no

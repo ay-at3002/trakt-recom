@@ -1,0 +1,50 @@
+# Candidate vibe words for tools/build_vibe_synonyms.py. Hand-written by the Recom Data Science team; MIT, like the repo.
+# One lowercase word per line; '#' starts a comment. Words already in the lexicon or the tag vocabulary are skipped.
+# horror / unease
+macabre ghoulish grisly sinister menacing foreboding dread dreadful petrifying hair-raising bone-chilling spine-chilling
+uncanny ghostly spectral haunted demonic satanic diabolical occult cursed possessed morbid grim gruesome ghastly
+claustrophobic paranoid creepiest scariest spookiest freaky eldritch lovecraftian nightmarish shocking
+# comedy
+witty hilarious zany wacky goofball droll whimsical playful cheeky irreverent sardonic satirical tongue-in-cheek
+lighthearted comical amusing laugh-out-loud uproarious slapstick farcical ridiculous absurdist screwball deadpan
+# warm / cozy
+heartfelt tender sweet charming delightful heartening hopeful optimistic joyful joyous uplifting comforting
+calming relaxing peaceful serene feelgood homely snug hygge nostalgic sentimental innocent pure kind gentle
+# sad
+somber sombre mournful sorrowful grief grieving poignant wistful forlorn desolate gloomy downbeat devastating
+heart-wrenching gut-wrenching weepy weepie teary three-hanky
+# dark / gritty
+nihilistic bleakest brutal unflinching harrowing raw seedy sleazy grimy noirish shadowy murky dystopian
+dismal hopeless cruel savage vicious menace lurid transgressive
+# tense
+nerve-wracking heart-pounding pulse-pounding white-knuckle riveting electrifying breathless relentless taut
+high-stakes cat-and-mouse paranoia claustrophobia tension tensest
+# mind-bending / cerebral
+mindblowing mind-blowing brainy heady existential metaphysical abstract labyrinthine enigmatic cryptic elusive
+hallucinatory psychedelic dreamlike dreamy kafkaesque nonlinear meta layered ambiguous
+# romance
+lovey-dovey swoon swoony smitten flirty flirtatious sensual erotic amorous yearning longing courtship wooing
+heartthrob crush romcom lovers
+# action / adventure
+explosive pulse kinetic gun-fu shootout swashbuckling daring daredevil thrill-seeking heroic valiant gladiator
+warrior quest journeys expedition voyage odyssey globetrotting jungle desert seafaring
+# epic / historical
+sweeping grandiose monumental majestic regal royal kingdom empire dynasty medieval victorian renaissance
+ancient-world biblical
+# sci-fi / fantasy
+cosmic interstellar galactic extraterrestrial otherworldly alien futuristic robotic android cybernetic techno
+high-tech virtual simulated mythical mythic legendary enchanting sorcery wizardry dragons elves fae folklore
+# crime / mystery
+noir gangland mobster cartel smuggling con-artist swindle scam caper whodunit sleuthing gumshoe cop cops
+detective-story conspiratorial shady crooked corrupt
+# family / kids
+kid-friendly family-friendly wholesome tween preschool toddler bedtime
+# real world
+documentary docu factual nonfiction biographical biopic investigative journalistic educational informative
+inspirational motivating empowering
+# sports / competition
+athletic competitive tournament championship olympic underdogs teamwork
+# other moods
+eccentric peculiar quirky offbeat weird surreal bizarre outlandish kooky campy kitschy trashy schlock pulpy
+gritty glossy stylish slick sleek artsy arthouse indie experimental avant-garde minimalist quiet contemplative
+introspective reflective thoughtful melancholic bittersweet earnest sincere tearful cathartic redemptive
