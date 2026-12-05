@@ -324,6 +324,25 @@ class MoodRepairTest(unittest.TestCase):
             self.assertIn(tag, vibes.resolve_all(word, [], vibes.KNOWN_TAGS)[0]["tags"], word)
 
 
+class SubjectPhraseTest(unittest.TestCase):
+    def tags(self, text):
+        return [vibes.summary([r], [0])[0]["tags"] for r in vibes.resolve_all(text, [], vibes.KNOWN_TAGS)]
+
+    def test_subject_nouns_resolve_to_their_tags(self):
+        cases = {"shark movies": "animal-attack", "cowboy stories": "western", "con artists": "heist",
+                 "prison break": "prison", "cop show": "police-procedural", "ninja fights": "martial-arts",
+                 "small town": "slice-of-life", "talking animals": "family", "car racing": "extreme-sports"}
+        for text, tag in cases.items():
+            got = self.tags(text)
+            self.assertTrue(all(got), (text, got))  # no vibe of the phrase is left with nothing
+            self.assertIn(tag, {t for g in got for t in g}, text)
+
+    def test_story_words_are_filler_and_generic_tag_parts_do_not_match_alone(self):
+        self.assertEqual(vibes.split_vibes("cowboy stories"), ["cowboy"])
+        self.assertEqual(vibes.split_vibes("a true story"), ["true story"])  # the phrase still wins
+        self.assertNotIn("post-apocalyptic-future", {t for g in self.tags("post office") for t in g})
+
+
 class SummaryTest(unittest.TestCase):
     def test_shape_and_order(self):
         r = vibes.resolve_all("scary, xyzzy", [], VOCAB)

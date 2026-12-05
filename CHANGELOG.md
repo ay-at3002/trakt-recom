@@ -7,6 +7,13 @@ The version in the top entry must equal the `VERSION` file (a test enforces this
 
 ## Unreleased
 
+### Added
+- Vibe subjects: nouns people name a story by now resolve to tags ("shark movies" -> `animal-attack`, "cowboy stories" ->
+  `western`, "con artists" -> `heist`, "cop show" -> `police-procedural`, "small town", "prison break", "ninja", "royal",
+  "ocean", "wedding", "racing", "talking animals", "casino"). "story", "stories", "tale" and "about" are filler, and
+  generic tag parts ("post", "one", "man") no longer match on their own ("post office" is not post-apocalyptic).
+  **Data:** none.
+
 ### Fixed
 - Vibe moods that carried the wrong tags: "hopeful" no longer leads with sports and boxing, "meditative" no longer
   leads with slow-burn-romance, "dreamy" no longer reads as children and family; each now has its own mood. A genre word

@@ -27,6 +27,15 @@ Two limits of `bin/vibe-eval` (the dev set): it does not pass `text_words`, so t
 is covered only by unit tests (one of them engine-level); and it orders equal-weight tags by `tag_counts` from Trakt's
 public lists, while the app orders them by the counts of its own candidate pool, so the tags the app shows can differ.
 
+## Update: subject phrases (QA class b)
+
+Short noun-plus-noun subject phrases often resolved to nothing when neither noun was a mood or tag word. Added 13
+hand-written subject entries (sharks, animals and pets, racing and cars, cowboys, small town, con artists, ninjas,
+royalty, the sea and islands, jail and prison breaks, weddings, cops, casinos); "story", "stories", "tale", "about" are
+filler; tag parts too generic to match alone ("post", "one", "man", "making", "eve", "based") are ignored. The dev set has
+no subject-phrase terms, so it is unchanged (recall 0.791, P@3 0.690, P@6 0.441). Held-out v2: QA scores; the gate is
+recall up and P@3, P@6 not down.
+
 ## Update: lexicon mood repair
 
 Fixed on main's lexicon: "hopeful" led with sports and boxing, "meditative" with slow-burn-romance, "dreamy" with children
