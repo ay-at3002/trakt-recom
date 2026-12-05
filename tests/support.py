@@ -1,4 +1,5 @@
 """Shared fixtures and state reset for the offline tests."""
+import os
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -7,6 +8,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import engine  # noqa: E402
 import trakt  # noqa: E402
+
+def clean_env(**extra):
+    """os.environ without GIT_* variables. Git runs hooks with GIT_DIR / GIT_INDEX_FILE pointing at the real repo, so a
+    test that spawns git in a temp dir with those set would act on the real repo (it once flipped core.bare)."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(extra)
+    return env
+
 
 NOW = datetime.now(timezone.utc)
 iso = lambda days_ago: (NOW - timedelta(days=days_ago)).strftime("%Y-%m-%dT%H:%M:%S.000Z")

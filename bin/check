@@ -19,9 +19,14 @@ if [ "${1:-}" = "install-hook" ]; then
 fi
 
 
+# Git runs hooks with GIT_DIR / GIT_INDEX_FILE pointing at the real repo. Test code that spawns git in a temp dir
+# would inherit them and act on the real repo (it once flipped core.bare), so the test runs get no GIT_* variables.
+# The secrets guard below keeps them: it must see the index the commit is actually using.
+nogit() { env $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/-u \1/p') "$@"; }
+
 run_py() {
   step "Python tests"
-  python3 -B -m unittest discover -s tests
+  nogit python3 -B -m unittest discover -s tests
 
   step "Compile check (no .pyc written)"
   python3 -B -c '
@@ -43,7 +48,7 @@ run_js() {
   step "JS unit tests"
   set -- tests/js/*.test.js
   [ -e "$1" ] || { echo "FAIL: no JS test files match tests/js/*.test.js"; exit 1; }
-  node --test "$@"
+  nogit node --test "$@"
 }
 
 run_secrets() {
@@ -68,7 +73,13 @@ fi
 step "Staged content scan"
 # The staged diff must not contain the local Trakt client ID or anything shaped like an OAuth token or API key.
 added="$(git diff --cached --no-color -U0 | grep -E '^\+' | grep -vE '^\+\+\+' || true)"
-cid="$( [ -f .env ] && sed -n 's/^TRAKT_CLIENT_ID=//p' .env | tr -d '"'"'"' \r' || true)"
+# A linked worktree has no .env of its own: fall back to the main worktree's (the parent of the common git dir).
+envfile=.env
+if [ ! -f "$envfile" ]; then
+  common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+  [ -n "$common" ] && [ -f "$common/../.env" ] && envfile="$common/../.env"
+fi
+cid="$( [ -f "$envfile" ] && sed -n 's/^TRAKT_CLIENT_ID=//p' "$envfile" | tr -d '"'"'"' \r' || true)"
 if [ -n "$cid" ] && printf '%s' "$added" | grep -qF "$cid"; then echo "FAIL: the staged diff contains the Trakt client ID from .env"; exit 1; fi
 if printf '%s' "$added" | grep -qE '"(access|refresh)_token"[[:space:]]*:[[:space:]]*"[A-Za-z0-9_-]{20,}"|sk-ant-[A-Za-z0-9_-]{10,}|gh[pousr]_[A-Za-z0-9]{30,}'; then
   echo "FAIL: the staged diff contains something shaped like a token or API key"; exit 1

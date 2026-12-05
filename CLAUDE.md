@@ -5,4 +5,17 @@
 - Before every commit, check whether README.md needs an update and keep it detailed and in step with the code; the pre-commit hook (bin/check) warns when code changes without a README change.
 - Never commit or push secrets: .env, tokens*.json, feedback.json, cache/, .run/, the Trakt client ID or any token or API key. bin/check blocks these by file name and by scanning the staged diff.
 - The repo is public on GitHub (ay-at3002/trakt-recom). Work on feature branches and open PRs into main; keep main releasable.
+
+## Operating model (applies to every session, sub-session, team and subagent)
+- The owner is the CEO. The Fable advisor is the interim COO and the main session's boss: consult it on plans, architecture and doubts, and follow its decisions.
+- The main session is the CPTO. It plans, defines how teams work, writes briefs, checks reports and evidence, and merges PRs. It does not do the teams' work.
+- Session naming: sessions the CPTO starts (one level down) are always standing teams named "<Area> team" (Frontend, Backend and QA, Design, Product, Docs). New work goes to an existing team; a new team only for a new area. Task-named sessions ("README screenshots", "Hook fix") exist only one level further down, started by a team for its own work.
+- Teams (Frontend, Backend and QA, Design, Product, Docs, and others as needed) are sessions with a lead. Leads plan their own work and delegate it to their own Sonnet/Haiku subagents and nested sessions; this is encouraged, and those workers may delegate further.
+- Every brief says: own git worktree (never edit another team's checkout), open a PR into main and never merge, follow the repo rules above, and invoke `andrej-karpathy-skills:karpathy-guidelines` before writing code.
+- Every report gives: PR or branch, diff stat, exact test counts, what was observed versus what was not verified.
+- Reviews check evidence (bin/check, the user's original complaint reproduced and fixed in the real app); they do not redo the work.
+- Make small decisions without asking the CEO; escalate only what really needs the owner.
+- Teams never stop to wait on the CEO. Questions and blockers go to the CPTO (SendMessage to the parent session); keep working on whatever is not blocked meanwhile. The CPTO answers or decides, and consults the COO when unsure.
+- A team that is holding (waiting on another team or the CPTO) ends its turn with a plain status note to the CPTO: no question for the CEO, no "blocked" or "waiting on the user" flag, no ask in the wrap-up (call `mcp__ccd_turn__wrap_up` with `recap` only; never `ask`, `actions` or `blocked`). The CPTO wakes it when unblocked.
+- Session titles never contain wave numbers or task names at the team level; a team keeps its "<Area> team" title.
 <!-- end claude-reflect -->
