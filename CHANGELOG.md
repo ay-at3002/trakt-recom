@@ -14,7 +14,7 @@ The version in the top entry must equal the `VERSION` file (a test enforces this
   includes `romantic-drama`), on every path; a tag typed as such ("documentary") is always shown first. 113 new mood words, mostly everyday ones, join
   existing moods ("nervous" -> tense, "lonely" -> sad, "calm" -> cozy), plus new moods for war and anime and
   "documentary" for true stories. Cozy, feel-good and calm now lead with `slice-of-life` instead of the niche anime tag
-  `iyashikei` (still included). **Data:** none.
+  `iyashikei` (still included). Held-out recall 0.535 -> 0.566, P@3 0.480 -> 0.509 (QA, 57 terms). **Data:** none.
 
 ### Changed
 - Vibe tags of equal weight are shown most common first (by how many candidate titles carry them), then general before

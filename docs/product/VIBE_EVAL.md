@@ -39,8 +39,11 @@ keeps `action-comedy` in its top 6. 113 new mood words, mostly everyday ones (QA
 showing more tags is not penalised as such. Dev set, main -> this change: recall 0.775 -> 0.791, precision (over tags
 shown) 0.529 -> 0.533, P@3 0.671 -> 0.690, P@6 0.431 -> 0.441. Uncapped, the mood merge gave recall 0.803 but precision
 0.509; capping at 4 gave 0.525, at 3 0.533, so 3 is the largest cap that keeps every precision measure at or above main.
-Held-out v2: QA scores; on the uncapped first version it was recall 0.535 -> 0.570 (moods 0.35 -> 0.46, typos 0.59 ->
-0.72) with precision 0.526 -> 0.507, which failed the gate and led to the cap.
+**Held-out v2 (57 terms, QA), main -> this change: recall 0.535 -> 0.566, P@3 0.480 -> 0.509, P@6 0.322 -> 0.339,
+zero-recall terms 8 -> 5.** Precision over tags shown: P@3 0.626 -> 0.632, P@6 0.541 -> 0.535 (a dip within noise at
+57 terms). Deterministic across hash seeds. The uncapped first version scored recall 0.570 but precision 0.526 -> 0.507,
+which failed the gate and led to the cap. Still open on held-out: terms with no lexicon entry and no close catalogue word
+(5 at zero recall), short subject phrases, and situation and format requests.
 
 ## Synonym table: tried, not adopted (proposal 01)
 
