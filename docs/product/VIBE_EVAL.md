@@ -16,8 +16,18 @@ minute.
 
 ## Update: typo tolerance and lexicon gaps (vibes.py only)
 
-**Headline: QA's held-out set** (about 15 terms the team has not seen): recall 0.467 -> 0.517 (+0.05), measured by QA on
-the first version of this change (difflib typo pass). Re-score of the final version pending. The dev-set gain below is much
+**Headline: QA's held-out set** (20 terms; QA scores it, DS never sees the terms):
+
+| held-out set | recall before | recall after | precision after |
+|---|---|---|---|
+| all 20 terms | 0.467 | **0.554** | 0.512 |
+| without the 2 terms disclosed to DS during the fix brief (18 terms) | 0.519 | **0.574** | 0.541 |
+| also without 2 terms whose wording overlaps lexicon or tag names (16 terms) | 0.547 | 0.609 | n/a |
+
+Final version, deterministic across hash seeds (the first, difflib version scored 0.517). Two held-out terms were disclosed
+to DS in a fix brief, so part of the held-out typo gain is on terms DS had seen; the second row removes them. From now on
+QA sends DS failure classes only, never terms. Held-out gain is +0.055 to +0.062 however it is cut. Not moved on held-out:
+plurals and words outside any dictionary. QA is rebuilding the held-out set with 50+ new terms after this PR. The dev-set gain below is much
 larger because most of it comes from lexicon entries written for the dev terms themselves: lexicon growth, not
 generalisation.
 
@@ -48,8 +58,7 @@ and tag-part lookups walk the vocabulary in sorted order. Before, they walked a 
 runs the evaluation under six hash seeds and requires identical output.
 
 **These numbers are optimistic.** The new entries were written while looking at this set's failures, so this set no longer
-measures generalisation. QA's held-out set (about 15 terms the team has not seen) is the honest number; QA reports it on
-the PR. Still missing: "romantik comedie" reads "comedie" as "comedic" (both comedy), so the two words are not joined into
+measures generalisation. QA's held-out set (20 terms, scored by QA) is the honest number (above). Still missing: "romantik comedie" reads "comedie" as "comedic" (both comedy), so the two words are not joined into
 the "romantic comedy" phrase.
 
 ## Method

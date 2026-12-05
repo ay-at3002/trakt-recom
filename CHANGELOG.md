@@ -14,7 +14,8 @@ The version in the top entry must equal the `VERSION` file (a test enforces this
   unsettling, witty banter, cutthroat, revenge, friendship, campy and romantic comedy; "edge of your seat" and "binge worthy"
   resolve; "uplifting" now means inspiring. Tags that tie in weight are shown in lexicon order, so "scary" shows `horror` first.
   Vibe results no longer depend on Python's hash seed (tag order was set order).
-  Held-out recall (QA's set, the headline): 0.467 -> 0.517 with the first typo pass, re-score pending. Team dev set: 0.522 ->
+  Held-out recall (QA's 20-term set, the headline): 0.467 -> 0.554, precision 0.512 (deterministic); two of the 20 terms
+  had been disclosed to DS; without them (18 terms) 0.519 -> 0.574, precision 0.541. Team dev set: 0.522 ->
   0.781, mostly from lexicon entries written for those terms; the test floor is now 0.75. **Data:** none.
 - `bin/vibe-eval` and `tests/data/vibe_eval.json`: an offline evaluation of vibe understanding (42 labelled terms; recall and
   precision of the top 6 tags, terms that resolve to nothing) with a test that holds a recall floor. `bin/vibe-eval-laya` is a
