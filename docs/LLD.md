@@ -332,10 +332,10 @@ standard library answers 501. Unknown paths give 404 `Not found`.
 - **Every request** (GET and POST): `Host` must be `localhost:5173` or `127.0.0.1:5173` (case-insensitive) or the answer is 403
   `bad host`. This stops DNS rebinding. A `Host` of `[::1]:5173` is rejected on purpose.
 - **GET `/api/*`**: a `Sec-Fetch-Site` other than `same-origin` or `none`, or an `Origin` that is not one of the two local origins, is
-  403 `cross-site request blocked`. Requests with neither header (curl, a script) pass. `/login` applies only the `Sec-Fetch-Site`
+  403 `cross-site request blocked`. Then `X-Recom` must equal `1` (403 `missing X-Recom header`); the pages' fetches send it. `/login` applies only the `Sec-Fetch-Site`
   check. `/callback` has none, because it arrives as a cross-site navigation from trakt.tv; the unguessable `state` guards it.
 - **POST**: an unknown path is 404 first. Then `Origin` must be exactly one of the two local origins (a missing `Origin` is 403 `bad
-  origin`), then the `Sec-Fetch-Site` check, then `Content-Type: application/json` (415), then `Content-Length` (non-numeric 400,
+  origin`), then the `Sec-Fetch-Site` check, then `X-Recom: 1`, then `Content-Type: application/json` (415), then `Content-Length` (non-numeric 400,
   negative or over 8192 bytes 413), then the body.
 - **Every response** carries `Content-Type`, `Content-Length`, `Vary: Accept-Encoding`, `X-Content-Type-Options: nosniff`,
   `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`. `Cache-Control` is `no-store` for JSON and `no-cache` otherwise, except

@@ -8,6 +8,9 @@ The version in the top entry must equal the `VERSION` file (a test enforces this
 ## Unreleased
 
 ### Added
+- `bin/vibe-eval` and `tests/data/vibe_eval.json`: an offline evaluation of vibe understanding (42 labelled terms; recall and
+  precision of the top 6 tags, terms that resolve to nothing) with a test that holds a recall floor. `bin/vibe-eval-laya` is a
+  research probe for the optional Laya classifier; findings and a no-go for request-time use are in `docs/product/VIBE_EVAL.md`.
 - Vibe understanding. The vibe box takes several vibes separated by commas (also `;`, `/`, `+`, `|` and the word "and"), up to 6
   with the chips. Each vibe is read as a mood ("scary" -> horror and its sub-genres, "feel good" -> iyashikei, slice-of-life,
   ...), an exact Trakt tag ("dark comedy" -> `dark-comedy`), an adjacent-word phrase, a plural ("zombies" -> `zombie`) or part of
@@ -21,6 +24,11 @@ The version in the top entry must equal the `VERSION` file (a test enforces this
 - The vibe score is the mean over vibes of the title's best match, not a word overlap, and the "Matches your vibe" row lists only
   titles that fit at least one vibe (those fitting more vibes first) and is omitted below 4. It no longer pads with zero-score titles.
   "scary" used to match nothing because tags say `horror`, and "feel good" matched "good" in random overviews.
+
+### Changed (hardening)
+- `/api/*` requests must carry `X-Recom: 1` (the app sends it); calls without it get 403.
+- Calls to the Trakt API no longer follow redirects, so credentials are never re-sent elsewhere.
+- `bin/recom` only trusts a pid file when the process is a python running this repo's `server.py` as an argument.
 
 ### Fixed (vibe)
 - The vibe row is built before the top picks, so top picks can no longer take every fitting title: whenever 4 or more titles fit

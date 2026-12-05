@@ -26,6 +26,34 @@ match breakdown and feedback buttons); a modified click (Cmd/Ctrl/middle click) 
 Source: https://github.com/ay-at3002/trakt-recom (public). Local data and credentials never leave your machine; see Privacy and
 Contributing.
 
+## Screenshots
+
+![Recom For you page, dark theme: top pick hero and the first recommendation rows](docs/images/for-you-dark.png)
+
+*For you, dark theme (the default): the top pick with its match breakdown, the vibe and taste controls, and the first row.*
+
+![Recom For you page, light theme](docs/images/for-you-light.png)
+
+*The same page in the light theme.*
+
+![Title details dialog showing the match breakdown and feedback buttons](docs/images/title-detail.png)
+
+*Title details: overview, tags, what the match is made of (crowd rating, your taste, Trakt signals) and feedback buttons.*
+
+![Insights dashboard with taste radar, rating histogram, decades, languages and activity](docs/images/insights.png)
+
+*Insights: what the model learned about you, how you rate and how healthy the recommendations are.*
+
+![Vibe box with the text "scary" re-ranking the rows](docs/images/vibe-scary.png)
+
+*A vibe in action: typing `scary` shows how it was read (haunting, horror, possession and more) under the box, puts a "Matches your vibe" row first and adds a Vibe share to the match.*
+
+<img src="docs/images/for-you-mobile.png" alt="Recom on a 375 px wide phone screen" width="280">
+
+*The same page at phone width (375 px).*
+
+Artwork is blurred in these screenshots; the app shows real posters from Trakt.
+
 ## Requirements
 
 - Python 3.10 or later (standard library only, no `pip install`). Developed and tested on 3.13.9. The 3.10 floor is inferred from the
@@ -70,6 +98,8 @@ it and `http://[::1]:5173` is refused. A request that carries any other `Host` h
 | `bin/recom logs`, `logs -n N` | Follow the log, or print the last N lines and return. |
 | `bin/recom backup` | Copies `feedback.json` (the only data Recom cannot rebuild) to `~/Backups/recom/` (override with `RECOM_BACKUP_DIR`), mode 0600, keeps the last 5. Refuses a directory inside the repo and refuses a file that Recom itself would not load (corrupt, malformed or newer), so a bad file never replaces a good backup. |
 | `bin/check`, `bin/check py`, `js`, `secrets` | Pre-commit checks, stopping at the first failure: Python tests plus a compile check (`py`), `node --check` on the JS files plus the JS unit tests (`js`), and a secrets guard (`secrets`; needs `git`). With no argument it runs all three (needs `node` and `git`). The guard fails if a secret-named file (`.env*`, `tokens*.json`, `feedback.json*`, `*.pem`, `*.bak`, `*.tmp`, `cache/`, `.run/`) is tracked, staged, or untracked and not ignored, and checks that nine sample paths are git-ignored. It then scans the staged diff and fails if it contains the Trakt client ID from `.env`, an OAuth token, or something shaped like an API key. Last, it warns (without failing) when code under `*.py`, `static/` or `bin/` is staged without a `README.md` change. It does not scan git history. The test runs get no `GIT_*` environment variables (git sets `GIT_DIR` and `GIT_INDEX_FILE` while a hook runs, and temp-repo tests that inherited them acted on the real repo); the compile check includes `vibes.py`; in a linked worktree (no `.env` of its own) the client-ID scan reads the main worktree's `.env`. |
+| `bin/vibe-eval`, `--json`, `--min-recall X` | Offline evaluation of vibe understanding (standard library, no network, no cache): runs `vibes.resolve_all` on the 42 hand-labelled terms in `tests/data/vibe_eval.json` (moods, phrases, multi-vibes, plurals, typos, words outside the lexicon) and prints, per term and overall, whether it resolved, recall and precision of the tags the UI would show (top 6 per vibe) against the labels, and the terms that resolve to nothing. A unit test keeps overall recall above a floor. Results and the decision on Laya: `docs/product/VIBE_EVAL.md`. |
+| `bin/vibe-eval-laya` | Research probe, not used by the app or the tests: asks the local Laya classifier (needs `/opt/anaconda3` with the `laya` package) to pick a genre family for the same terms and prints accuracy, load time, latency and memory. The server never imports Laya. |
 | `bin/check install-hook` | Installs `bin/check` as the git pre-commit hook; refuses to overwrite an existing hook. |
 
 `.run/`, `cache/`, `tokens.json`, `feedback.json` and the other local files are in `.gitignore`.
@@ -115,6 +145,12 @@ What contacts the network:
   (Open on Trakt, your profile, actor pages), which opens in a new tab.
 - **Trakt's poster and artwork CDN** (`*.trakt.tv`), from your browser: poster, fanart and logo images. The page's
   Content-Security-Policy allows images only from itself, `*.trakt.tv` and `data:`, and sends no Referer.
+
+The local API: Recom assumes one user on a machine they control. The server answers on `localhost` only and checks the
+Host and Origin of each request. Every `/api/*` request (the page's own fetches send it) must also carry an
+`X-Recom: 1` header; a request without it gets a 403, so `curl localhost:5173/api/recs` needs `-H 'X-Recom: 1'`. Anything
+else running as you on the same machine can still call the API; that is outside what a local-first tool protects against.
+Outbound requests to Trakt do not follow redirects, so your token and client id are only ever sent to `api.trakt.tv`.
 
 What does not:
 
@@ -167,4 +203,5 @@ scheme is an open trade-dress question (see `docs/product/COMPLIANCE.md`).
 - [Architecture, scope freeze and plan](docs/ARCHITECTURE.md)
 - [Low-level design](docs/LLD.md)
 - [QA checklist](docs/product/QA_CHECKLIST.md) (what QA runs on every PR, including browser acceptance)
+- [Standout feature proposals](docs/product/STANDOUT_FEATURES.md) (14 ideas, top 5 ranked, and what to build first)
 - [Changelog](CHANGELOG.md) and the product docs in `docs/product/` (decision log, operations runbook, release gates)

@@ -24,6 +24,8 @@ Check out the PR head in a throwaway worktree (`git worktree add --detach <dir> 
 - [ ] New or changed behaviour has a test that fails without the change (revert the fix locally, run the test, expect red, restore).
 - [ ] Request path stays offline: no network call added to `/api/recs`, `/api/search`, `/api/insights` (Trakt calls belong in the sync tier).
 - [ ] Read-only toward Trakt: no POST, PUT or DELETE to Trakt added. Trakt rate limit respected (1000 GET per 5 minutes; 429 plus `Retry-After`).
+- [ ] Every `/api/*` request needs the header `X-Recom: 1` (PR #10). Without it the server must answer 403, with it 200 (or 401 when logged out). Any new
+      `fetch` in `static/` or call in a script must send it. Hand-made `curl` calls need `-H 'X-Recom: 1'`; POSTs also need a same-origin `Origin`.
 - [ ] `/api/*` still refuses a foreign `Origin` or `Host` (see `api_origin_ok`); server still binds `localhost` only.
 - [ ] Input limits and error codes: bad JSON, oversized body, unknown kind, empty query. Expect a clean 4xx JSON error, never a traceback.
 - [ ] `feedback.json` is the only irreplaceable file: schema changes need a version bump and a backup path first (R-18). Writes stay atomic.
@@ -71,7 +73,7 @@ Check out the PR head in a throwaway worktree (`git worktree add --detach <dir> 
 
 The running app is main, started by the owner. QA rules for it:
 
-- Never stop, restart or reload-kill it (`bin/recom stop`, `kill`) without telling the CPTO first. Check `curl -s -o /dev/null -w '%{http_code}' http://localhost:5173/` (expect 200).
+- Never stop, restart or reload-kill it (`bin/recom stop`, `kill`) without telling the CPTO first. Check `curl -s -o /dev/null -w '%{http_code}' http://localhost:5173/` (expect 200). API probes need `-H 'X-Recom: 1'` and are GET only: `curl -s -H 'X-Recom: 1' http://localhost:5173/api/status`.
 - Port 5173 is hard-coded in `server.py`, so a PR branch cannot run beside main. A frontend or backend PR that needs a live check has two options:
   (a) ask the CPTO for a window to stop main, run the PR branch from its worktree, then restore main; (b) read-only checks on main for the baseline and
   the unit and JS-harness tests for the branch. A worktree has no `.env` or `tokens.json`, so it shows the logged-out screen; copy them in only for the
