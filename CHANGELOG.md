@@ -10,15 +10,6 @@ The version in the top entry must equal the `VERSION` file (a test enforces this
 Vibe understanding: the vibe box now reads moods, phrases, subjects, formats, situations and several vibes at once, and the page
 shows how each vibe was read.
 
-### Fixed
-- Vibes that let in wrong titles through one broad tag (found by a title-level audit): "heist" listed every crime title
-  (it pulled in `crime` at full weight since the genre-word change), "documentary" listed biopics (`docudrama` led),
-  "meditative" crime dramas (`psychological-drama`), "dreamy" horror and war films (`surreal`), "hopeful" teen and
-  action films (`coming-of-age`). A specific tag that is also a mood word now fits only its own titles; its related
-  tags still show and rank, below the fit line; broad genres are never merged into it. "documentary" has its own mood,
-  and the three broad mood tags are below the fit line. "children" and "cartoon" still mean family and animation.
-  Title-level fit on 12 audited vibes: 0.55 -> 0.70 (QA). **Data:** none.
-
 ### Added
 - Vibe understanding. The vibe box takes several vibes separated by commas (also `;`, `/`, `+`, `|` and the words "and" and "but"),
   up to 6 with the chips. Each vibe is read as an exact Trakt tag ("dark comedy" -> `dark-comedy`), a mood ("scary" -> horror and
@@ -52,6 +43,7 @@ shows how each vibe was read.
   redirects, and artwork URLs are validated. `bin/recom` only trusts a pid file when the process is this repo's `server.py`.
 
 ### Fixed
+- A vibe no longer lets wrong titles in through one broad tag (found by a title-level audit): "heist" listed every crime title, "documentary" biopics, "meditative" crime dramas, "dreamy" horror and war films, "hopeful" teen and action films. A specific tag that is also a mood word now fits only its own titles; its related tags still show and rank, below the fit line, and broad genres are never merged into it. "documentary" has its own mood; "children" and "cartoon" still mean family and animation. A vibe whose tags are rare in the pool ("meditative" on movies today) now says nothing fits instead of listing unrelated titles. Title-level fit on 12 audited vibes 0.55 -> 0.70 (QA).
 - Moods that carried the wrong tags: "hopeful" no longer leads with sports, "meditative" with slow-burn-romance, "dreamy" with
   children and family. Broad genres sit below the fit threshold unless the genre is the mood, so "sad" no longer fits most dramas.
 - "scary" used to match nothing and "feel good" matched "good" in random overviews. Filler (movies, shows, film) is dropped, "-ies"
