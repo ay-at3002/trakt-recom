@@ -8,6 +8,13 @@ The version in the top entry must equal the `VERSION` file (a test enforces this
 ## Unreleased
 
 ### Added
+- Vibe formats and situations (proposal 03, QA class c): 20 hand-written entries map a kind of programme ("standup",
+  "sketch show", "nature documentary", "travel show", "concert", "cartoons for adults", "dating show") or a situation
+  ("date night", "rainy day", "late night", "lazy sunday", "sleepover", "family movie night", "girls night in", "comfort
+  watch", "something to fall asleep to", "halloween night", "summer", "short episodes") to tags. "miniseries" still has
+  no tag to map to. **Data:** none.
+
+### Added
 - Vibe subjects: nouns people name a story by now resolve to tags ("shark movies" -> `animal-attack`, "cowboy stories" ->
   `western`, "con artists" -> `heist`, "cop show" -> `police-procedural`, "small town", "prison break", "ninja", "royal",
   "ocean", "wedding", "racing", "talking animals", "casino"). "story", "stories", "tale", "about" and "based" are filler, and

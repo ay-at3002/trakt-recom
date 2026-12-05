@@ -27,6 +27,17 @@ Two limits of `bin/vibe-eval` (the dev set): it does not pass `text_words`, so t
 is covered only by unit tests (one of them engine-level); and it orders equal-weight tags by `tag_counts` from Trakt's
 public lists, while the app orders them by the counts of its own candidate pool, so the tags the app shows can differ.
 
+## Update: formats and situations (proposal 03, QA class c)
+
+20 hand-written lexicon entries (code, no data file, no loader; approved by the COO in that form): 7 formats (standup,
+sketch, nature and wildlife documentaries, travel, concerts, cartoons for adults, dating shows) and 13 situations (date
+night, rainy day, late night, lazy sunday and weekend, sleepover, family movie night, girls night, comfort watch,
+background and bedtime, halloween night, summer, short episodes). Situations are judgement calls; weights keep broad
+genres below FIT, and strong tags that would pull in unrelated families are kept below the spread threshold (wildlife
+does not bring in `crime-documentary`, family movie night not `family-drama`). Known gap: "miniseries" and "limited
+series" have no tag. Dev set has no such terms (unchanged). Gate: held-out recall up, out-of-dictionary recall up, P@3
+and P@6 not down, and QA's blind review of the 20 entries at most 5% wrong (at most 1).
+
 ## Update: subject phrases (QA class b)
 
 Short noun-plus-noun subject phrases often resolved to nothing when neither noun was a mood or tag word. Added 13
