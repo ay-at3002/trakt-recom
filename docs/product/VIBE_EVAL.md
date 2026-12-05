@@ -16,18 +16,21 @@ minute.
 
 ## Update: typo tolerance and lexicon gaps (vibes.py only)
 
-**Headline: QA's held-out set** (20 terms; QA scores it, DS never sees the terms):
+**Headline: QA's held-out set, 18 terms** (20 minus the 2 disclosed to DS in a fix brief; QA scores it, DS never sees
+the terms; PYTHONHASHSEED=0, and results no longer depend on the seed): recall **0.519 -> 0.574** (+0.055), precision
+0.508 -> 0.541, resolved 16 -> 17 of 18, zero-recall terms 1 -> 1. The set is small: one term moves recall by about 0.05.
+QA is rebuilding it with 50+ new terms after this PR, and from now on sends DS scores and failure classes only.
+
+Other cuts of the same set, for reference:
 
 | held-out set | recall before | recall after | precision after |
 |---|---|---|---|
-| all 20 terms | 0.467 | **0.554** | 0.512 |
-| without the 2 terms disclosed to DS during the fix brief (18 terms) | 0.519 | **0.574** | 0.541 |
-| also without 2 terms whose wording overlaps lexicon or tag names (16 terms) | 0.547 | 0.609 | n/a |
+| **18 terms (headline)** | 0.519 | **0.574** | 0.541 |
+| all 20 terms, including the 2 disclosed | 0.467 | 0.554 | 0.512 |
+| 16 terms: also without 2 whose wording overlaps lexicon or tag names | 0.547 | 0.609 | n/a |
 
-Final version, deterministic across hash seeds (the first, difflib version scored 0.517). Two held-out terms were disclosed
-to DS in a fix brief, so part of the held-out typo gain is on terms DS had seen; the second row removes them. From now on
-QA sends DS failure classes only, never terms. Held-out gain is +0.055 to +0.062 however it is cut. Not moved on held-out:
-plurals and words outside any dictionary. QA is rebuilding the held-out set with 50+ new terms after this PR. The dev-set gain below is much
+The first, difflib version of the typo pass scored 0.517 on all 20. Not moved on held-out: plurals and words outside any
+dictionary. The dev-set gain below is much
 larger because most of it comes from lexicon entries written for the dev terms themselves: lexicon growth, not
 generalisation.
 
