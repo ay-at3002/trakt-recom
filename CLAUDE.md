@@ -19,9 +19,9 @@
 - Reviews check evidence (bin/check, the user's original complaint reproduced and fixed in the real app); they do not redo the work.
 - Make small decisions without asking the CEO; escalate only what really needs the owner. Anything the COO approved (new teams, merges, org changes) is done and then reported to the CEO, never asked.
 - Every new team, scope change or rule change is broadcast to ALL teams in the same turn, and the team list above is updated.
-- Only one open PR may touch `engine.py` at a time.
+- Only one open PR may touch `engine.py` at a time. Data Science decides changes to how scores and vibes are computed; Backend decides data flow, API and wiring; for a change that is both, Data Science leads and the CPTO arbitrates.
 - Security findings are private until fixed: never in commits, branch names, PR titles or bodies, issues or docs (the repo is public). Fixes get neutral PR titles; a write-up lands only after the fix is merged.
-- Every PR is verified by the QA team before the CPTO merges it.
+- Every PR is verified by the QA team before the CPTO merges it. QA reports on security-fix PRs go to the CPTO only, never into public PR comments.
 - Teams never stop to wait on the CEO. Questions and blockers go to the CPTO (SendMessage to the parent session); keep working on whatever is not blocked meanwhile. The CPTO answers or decides, and consults the COO when unsure.
 - A team that is holding (waiting on another team or the CPTO) ends its turn with a plain status note to the CPTO: no question for the CEO, no "blocked" or "waiting on the user" flag, no ask in the wrap-up (call `mcp__ccd_turn__wrap_up` with `recap` only; never `ask`, `actions` or `blocked`). The CPTO wakes it when unblocked.
 - Session titles never contain wave numbers or task names at the team level; a team keeps its "<Area> team" title.
