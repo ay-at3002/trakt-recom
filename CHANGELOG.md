@@ -14,7 +14,7 @@ The version in the top entry must equal the `VERSION` file (a test enforces this
   seen/hidden gate and leak guard. `/api/recs` gains `filling: true` while a fetch is pending; with no thin vibe the
   response is unchanged. "zombies", "sports", "christmas", "musical", "medical" and "talk show" shows now fill a row.
   A fetched title joins a vibe only if it carries the vibe's top tag plus one more strong tag (when the vibe has two or more);
-  pool titles stay ahead of fetched ones when the pool already has 4 or more fits; `talk-show` is never fetched; fetched
+  pool titles stay ahead of fetched ones when the pool already has 4 or more fits; vibes led by `talk-show`, `musical` or `medical-drama` are never fetched (too loose); fetched
   rows without a valid slug or a numeric vote count are skipped; at most 30 requests per 10 minutes.
   **Data:** none to migrate; the cache gains an optional `fill` key (state version unchanged).
 

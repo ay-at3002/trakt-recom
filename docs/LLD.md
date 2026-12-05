@@ -247,7 +247,7 @@ The normal pool has only what Trakt recommends, relates, trends and lists as pop
   with a single fit tag ("zombies", "medical", "heist") has no second-tag check. Fill-only titles are remembered (`fill_ids`); when the base pool already had
   `MIN_ROW` or more fits for every vibe a title fits, the vibe row lists it after the pool titles (`_late`), and otherwise ties are
   broken by how many of the vibes' tags a title carries (`_overlap`); both terms are 0 when no fill title is in the pool, so every other
-  answer is unchanged. `FILL_SKIP` (`talk-show`) is never requested. A fetched row needs an `ids.trakt`, a `str` slug matching
+  answer is unchanged. A vibe whose top tag is in `FILL_SKIP` (`talk-show`, `musical`, `medical-drama`) is never filled; it keeps its pool titles or shows an empty state. A fetched row needs an `ids.trakt`, a `str` slug matching
   `[a-z0-9-]+` and a numeric `votes` of at least 100, else it is skipped. `fill_pending` takes at most `FILL_BUDGET` = 30 requests per
   `FILL_WINDOW` = 10 minutes (the rest back off like failures) and, in a `finally`, removes every attempted tag from the queue and
   stamps those not stored as failed. If the pool grew, only the per-vibe fit counts are recomputed; the vibes are not re-resolved, so fill titles' words and tags cannot change how the typed text is read (typo keep-words, segmentation, tag order). `filling: true` is on the response only while

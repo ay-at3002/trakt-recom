@@ -149,7 +149,7 @@ What contacts the network:
   keeps it a few hundred rows rather than a browsable catalogue. Fill titles pass the same seen/hidden gate and leak guard
   as every other candidate. `/api/recs` carries `filling: true` while a fetch is pending. Trakt can see which tag was
   requested (and, as with every call, your IP address and client id), so a vibe's tag names are the only thing this path
-  discloses. At most 30 such requests go out per 10 minutes, and the `talk-show` tag is never fetched (too noisy).
+  discloses. At most 30 such requests go out per 10 minutes, and a vibe led by `talk-show`, `musical` or `medical-drama` is never filled (the fetched titles were too loose).
   A fetched title joins a vibe only if it carries the vibe's top tag and, when the vibe has two or more strong tags,
   one more of them; when the pool already holds 4 or more fits for the vibe, pool titles are listed before fetched ones.
 - **`trakt.tv`**, from your browser: the OAuth sign-in page when you choose Connect Trakt, and any link you click

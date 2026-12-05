@@ -112,17 +112,20 @@ class FillTest(unittest.TestCase):
             self.assertEqual(after[0][key], before[0][key], f"fill titles must not change the readout ({key})")
 
     def test_genres_use_the_genres_filter_and_other_tags_the_subgenres_filter(self):
-        self.recommend(self.state(), "musical")
+        self.recommend(self.state(), "western")
+        self.recommend(self.state(), "zombies")
         paths = [c[0] for c in self.calls]
-        self.assertTrue(any("/shows/played/all?genres=musical&" in p for p in paths), paths)
-        self.assertTrue(any("/shows/played/all?subgenres=jukebox-musical&" in p for p in paths), paths)
+        self.assertTrue(any("/shows/played/all?genres=western&" in p for p in paths), paths)
+        self.assertTrue(any("/shows/played/all?subgenres=zombie&" in p for p in paths), paths)
 
-    def test_talk_show_is_never_filled(self):
-        self.served["talk-show"] = [item(3000 + i, f"Talk {i}", genres=("talk-show",)) for i in range(25)]
-        res = self.recommend(self.state(), "talk show")
-        self.assertEqual(self.calls, [])
-        self.assertNotIn("filling", res)
-        self.assertEqual(res["vibe"][0]["matches"], 0)
+    def test_talk_show_musical_and_medical_are_never_filled(self):
+        for vibe, tag in (("talk show", "talk-show"), ("musical", "musical"), ("medical", "medical-drama")):
+            self.served[tag] = [item(3000 + i, f"Fill {i}", genres=(tag,), subs=(tag, "jukebox-musical")) for i in range(25)]
+            engine._memo["recs"].clear()
+            res = self.recommend(self.state(), vibe)
+            self.assertEqual(self.calls, [], vibe)
+            self.assertNotIn("filling", res, vibe)
+            self.assertEqual(res["vibe"][0]["matches"], 0, vibe)
 
     # ---- which fetched titles count ----
     def christmas(self, n, start, subs, rating=7.5):

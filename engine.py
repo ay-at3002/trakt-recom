@@ -54,7 +54,9 @@ FILL_TTL, FILL_RETRY = 24 * 3600, 300     # a fetched tag is fresh for a day; a 
 FILL_FETCH = 100                          # one page: the 100 most played titles with the tag
 FILL_MIN_VOTES = 100
 FILL_BUDGET, FILL_WINDOW = 30, 600        # at most 30 fill requests per 10 minutes, across tags and kinds
-FILL_SKIP = frozenset({"talk-show"})      # Trakt's tag is too noisy (panel and travel shows): an honest empty state instead
+# Tags whose fetched titles were too loose in QA (panel and travel shows, illness dramas, thin musical lists): a vibe led by
+# one of them is never filled and keeps what the pool has, or an honest empty state.
+FILL_SKIP = frozenset({"talk-show", "musical", "medical-drama"})
 SLUG = re.compile(r"[a-z0-9-]+")
 TAG_SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 # Trakt's genre slugs (GET /genres/shows and /genres/movies); every other tag is a subgenre.
@@ -357,6 +359,9 @@ def _fill_tags(resolved, fits, vocab):
     out = []
     for r, n in zip(resolved, fits):
         if n >= FILL_MIN:
+            continue
+        top = min((t for t, w in r["tags"].items() if w >= vibes.FIT), key=lambda t: (-r["tags"][t], t.count("-"), t), default=None)
+        if top in FILL_SKIP:
             continue
         strong = sorted((t for t, w in r["tags"].items() if w >= vibes.FIT and t not in FILL_SKIP and TAG_SLUG.fullmatch(t) and (t in vibes.KNOWN_TAGS or t in vocab)),
                         key=lambda t: (-r["tags"][t], t.count("-"), t))
