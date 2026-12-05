@@ -24,12 +24,13 @@ The version in the top entry must equal the `VERSION` file (a test enforces this
 
 ### Fixed (vibe)
 - The vibe row is built before the top picks, so top picks can no longer take every fitting title: whenever 4 or more titles fit
-  a vibe there is a row (top picks still show first on screen).
+  a vibe there is a row (and it is shown first, so the hero is the best vibe match; with no live vibe top picks stay first).
 - "-ies" plurals: `vibes.words` and unknown-word keywords keep both readings (city/cities, zombie/zombies), so "zombies" matches.
 - Broad genres (drama, comedy, crime, science-fiction, mystery, thriller) in the mood lexicon now sit below the fit threshold unless
   the genre is the mood, so "sad" no longer fits most dramas. A test keeps every mood under about 40% of a realistic pool.
 - A vibe that matches no candidate ("xyzzy") no longer adds weight to the score denominator; scores equal those with no vibe.
   It is still listed with 0 matches.
+- Filler words (movies, shows, film) are dropped before matching, so "scary movies" is one vibe, not a second empty one.
 - Vibes typed with spaces and no separator ("scary feel good") are split into vibes, longest tag or phrase first, instead of being
   read as one vibe from the first word only.
 - Tags with "and" in them ("sword and sorcery") are protected from the split on "and".

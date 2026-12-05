@@ -210,7 +210,7 @@ score      = (0.25 affinity01 + 0.40 quality + 0.15 source + 0.25 vibe + 0.20 fe
    "In theaters now" or "Among the most anticipated"; "On your Trakt watchlist" is inserted first.
 9. **Rows.** `row(id, title, subtitle, strategy, candidates, n)` takes the first `n` candidates not already `used`, requires at least
    4 (except `top`), and marks them used, so no title appears twice. The vibe row is the candidates that fit at least one vibe, those
-   fitting more vibes first, then by vibe score, then by score (section 4.3a). Order on screen: top (12), vibe, watchlist, because x2 (seeds that carry a
+   fitting more vibes first, then by vibe score, then by score (section 4.3a). Order on screen: vibe (only when a vibe is live), top (12), watchlist, because x2 (seeds that carry a
    rating), genre x3 (strongest absolute-affinity genres above 0.15 that you have seen), actor x3 (from prefetched credits, passing
    the gate), subgenre x2, trending, most anticipated, in theaters (movies only), hidden gems (rating >= 7.5, votes < 2000,
    affinity01 >= 0.55). Rows hold 20 items except top.
@@ -254,12 +254,13 @@ Constants: `FIT = 0.5` (a title fits a vibe at this weight or more), `KEYWORD_HI
 5. **Score.** `score(item_tags, text_words, resolved)` = mean over vibes of the best weight among the title's tags; if that best is
    below `KEYWORD_HIT` and any keyword of the vibe is among the words of the title, tagline and overview (`words()` singularises),
    the best becomes `KEYWORD_HIT` (`words()` returns every singular reading, so "zombies" yields `zombie`). `None` when there are no vibes.
-   Only *live* vibes (matching at least one candidate) enter the mean and the weight denominator, so "xyzzy" changes no score. The engine also records, per title, which vibes it fits
+   Only *live* vibes (at least one candidate fits, score >= `FIT`) enter the mean and the weight denominator, so "xyzzy" changes no score. The engine also records, per title, which vibes it fits
    (per-vibe score >= `FIT`).
 6. **Row rule.** The vibe row holds only titles that fit at least one vibe, ordered by number of vibes fitted, then vibe score, then
    score; it follows the usual row rule (not already used by an earlier row, at least 4). With no fitting title there is no row,
-   not a padded one. The vibe row is built before the top picks (so they cannot drain it) and top picks are moved back to the
-   first position afterwards.
+   not a padded one. The vibe row is built before the top picks (so they cannot drain it) and is also shown first, so the hero is
+   the best vibe match; with no live vibe the order is unchanged (top picks first). A vibe is *live* when at least one candidate
+   fits it (per-vibe score >= `FIT`, the same threshold as `matches`); only live vibes weigh on the score.
 7. **API field.** `vibes.summary(resolved, matches)` gives `vibe: [{text, tags, keywords, matches}]` in vibe order: `tags` are the
    six strongest (unhyphenated before hyphenated at equal weight, then alphabetical), `keywords` the first four, `matches` the
    number of unseen scored titles that fit that vibe. The list is `[]` when no vibe is set.

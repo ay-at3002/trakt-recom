@@ -14,7 +14,7 @@ and its sub-genres, `iyashikei`, `surreal`), a two-word phrase ("feel good" is r
 ("zombies" is `zombie`; "sword and sorcery" stays one vibe) and parts of tags ("robot" finds `giant-robot`). A word nothing recognises is searched for in the title,
 tagline and overview at a lower weight. A title's vibe score is the mean, over your vibes, of how well it fits each one, so titles
 that fit all of them rank first. The "Matches your vibe" row only lists titles that fit at least one vibe and is left out when fewer
-than four fit, so it is never padded with unrelated titles; it is built before the top picks, so top picks cannot empty it. A vibe
+than four fit, so it is never padded with unrelated titles; it is built before the top picks, so top picks cannot empty it, and it is shown first when a vibe matches something, so the first title is the best vibe match. A vibe
 nothing matches is listed with 0 titles and does not change any score. The page shows how each vibe was read (the tags and how many titles
 fit) in plain words, also for chips on their own; screen readers get one spoken summary after you stop typing, not one per keystroke. A title says "Fits your vibe: scary, funny" or "Vibe match N%". Everything is local; nothing is sent anywhere.
 

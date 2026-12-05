@@ -211,9 +211,11 @@ def _segment(part, known):
         else:
             w = words_[i]
             i += 1
+            if w in FILLER:  # first: "movies", "shows", "film" would otherwise match tag parts (b-movie, film-noir)
+                continue
             if resolves(w):
                 units.append(w)
-            elif w not in FILLER:
+            else:
                 loose.append(w)
     return units + ([" ".join(loose)] if loose else [])
 

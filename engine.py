@@ -556,7 +556,7 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
     if vibe_on:
         vocab = set().union(*(_tags(e["item"]) for e in pool.values())) if pool else set()
         resolved[:] = vibes.resolve_all(vibe_text, vibe_chips, vocab)
-        live = [r for r in resolved if any(vibes.score(_tags(e["item"]), _vibe_words(e["item"]), [r]) > 0 for e in pool.values())]
+        live = [r for r in resolved if any(vibes.score(_tags(e["item"]), _vibe_words(e["item"]), [r]) >= vibes.FIT for e in pool.values())]
         vibe_on = bool(live)
         total_w = W_AFFINITY + W_QUALITY + W_SOURCE + (W_VIBE if vibe_on else 0) + (W_FEEDBACK if fb_on else 0)
 
@@ -581,13 +581,12 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
         rows.append({"id": rid, "title": title, "subtitle": subtitle, "strategy": strategy, "items": [_public(i) for i in picked]})
 
     if resolved:
-        # Built before the top picks so those cannot take every fitting title and leave the row empty. Only titles that
+        # Built before the top picks so those cannot take every fitting title and leave the row empty, and shown first so
+        # the hero is the best vibe match, not the no-vibe list. Only titles that
         # fit at least one vibe; titles that fit every vibe first. No filler when nothing fits.
         row("vibe", "Matches your vibe", "Titles that fit every vibe come first, then those that fit some", "vibe",
             sorted((r for r in scored if any(r["_vhits"])), key=lambda r: (-sum(r["_vhits"]), -r["_vibe"], -r["score"])))
     row("top", "Top picks for you", "Your taste, community ratings and Trakt's own signals, blended", "blend", scored, TOP_PICKS)
-    if rows and rows[-1]["id"] == "top" and len(rows) > 1:
-        rows.insert(0, rows.pop())  # top picks stay first on screen
     row("watchlist", "From your watchlist", "Titles you saved on Trakt, ranked by how well they fit you", "watchlist",
         [r for r in scored if r["_watchlist"]])
     for seed, rating, _ in data["related"]:
@@ -624,7 +623,7 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
                 it["overview"] = it["overview"][:120]
 
     # ---- recommendation health metrics ----
-    picks = rows[0]["items"] if rows else []
+    picks = next((r["items"] for r in rows if r["id"] == "top"), [])
     pairs = [(a, b) for i, a in enumerate(picks) for b in picks[i + 1:]]
     in_rows = {g for r in rows for it in r["items"] for g in it["tags"]}
     wanted = [g for g, a in sorted(affinity.items(), key=lambda kv: -kv[1]) if a > 0][:10]

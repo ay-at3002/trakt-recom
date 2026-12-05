@@ -36,6 +36,16 @@ class SplitVibesTest(unittest.TestCase):
         for text, want in cases.items():
             self.assertEqual(vibes.split_vibes(text), want, text)
 
+    def test_filler_words_are_dropped_before_they_can_match_tag_parts(self):
+        # "movies", "shows" and "film" are parts of tags (b-movie, show-business, film-noir)
+        self.assertEqual(vibes.split_vibes("scary movies"), ["scary"])
+        self.assertEqual(vibes.split_vibes("funny shows"), ["funny"])
+        self.assertEqual(vibes.split_vibes("a scary film"), ["scary"])
+        big = vibes.KNOWN_TAGS | {"b-movie", "show-business", "film-noir"}
+        self.assertEqual(vibes.split_vibes("scary movies", known=big), ["scary"])
+        self.assertEqual(vibes.split_vibes("film noir", known=big), ["film noir"])  # a real tag still wins
+        self.assertEqual([len(r["tags"]) > 0 for r in vibes.resolve_all("scary movies", [], big)], [True])
+
     def test_unresolved_words_form_one_keyword_vibe(self):
         self.assertEqual(vibes.split_vibes("xyzzy plugh scary"), ["scary", "xyzzy plugh"])
         self.assertEqual(vibes.split_vibes("xyzzy"), ["xyzzy"])
@@ -345,10 +355,24 @@ class VibeRecommendTest(unittest.TestCase):
             ids = [i["id"] for r in res["rows"] for i in r["items"]]
             self.assertEqual(len(ids), len(set(ids)), "a title is in at most one row")
 
-    def test_top_picks_stay_the_first_row_with_a_vibe_set(self):
+    def test_vibe_row_comes_first_when_a_vibe_is_live_and_top_picks_otherwise(self):
         res = self.recommend(self.horror_titles(30), "scary")
-        self.assertEqual(res["rows"][0]["id"], "top")
-        self.assertEqual(res["rows"][1]["id"], "vibe")
+        self.assertEqual([r["id"] for r in res["rows"][:2]], ["vibe", "top"])
+        self.assertTrue(res["rows"][0]["items"][0]["title"].startswith("Horror"))  # the hero is a vibe match
+        ids = [i["id"] for r in res["rows"] for i in r["items"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(self.recommend(self.horror_titles(30), "")["rows"][0]["id"], "top")
+        self.assertEqual(self.recommend(self.horror_titles(30), "xyzzy")["rows"][0]["id"], "top")
+
+    def test_a_weakly_matching_vibe_is_not_live(self):
+        # "sad" reads drama at 0.4 (< FIT): the UI says nothing fits, so the score must not move either
+        weak = [item(960 + i, f"Weak {i}", genres=("drama",)) for i in range(6)]
+        plain = self.recommend(weak, "")
+        sad = self.recommend(weak, "sad")
+        score = lambda res: {i["id"]: (i["score"], i["breakdown"]["vibe"]) for r in res["rows"] for i in r["items"]}
+        self.assertEqual(score(plain), score(sad))
+        self.assertEqual(sad["vibe"][0]["matches"], 0)
+        self.assertLess(vibes.resolve("sad", {"drama"})["tags"]["drama"], vibes.FIT)
 
     def test_unknown_vibe_does_not_change_any_score(self):
         plain = self.recommend(self.horror_titles(), "")
