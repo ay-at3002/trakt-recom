@@ -129,6 +129,14 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
+    def api_header_ok(self):
+        """Every /api/* request must carry X-Recom: 1. Our own pages add it to each fetch; a page on another site cannot
+        send a custom header without a CORS preflight, which this server never answers."""
+        if self.headers.get("X-Recom") == "1":
+            return True
+        self.json(403, {"error": "missing X-Recom header"})
+        return False
+
     def fail(self, e):
         """Map an exception to a response without leaking internals."""
         if isinstance(e, trakt.NotLoggedIn) or (isinstance(e, urllib.error.HTTPError) and e.code == 401):
@@ -161,7 +169,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         url = urllib.parse.urlparse(self.path)
         q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
-        if url.path.startswith("/api/") and not self.api_origin_ok():
+        if url.path.startswith("/api/") and not (self.api_origin_ok() and self.api_header_ok()):
             return
         try:
             if url.path == "/":
@@ -215,7 +223,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(404, b"Not found", "text/plain")
         if self.headers.get("Origin") not in local_origins():  # blocks cross-site requests to localhost
             return self.json(403, {"error": "bad origin"})
-        if not self.api_origin_ok():
+        if not (self.api_origin_ok() and self.api_header_ok()):
             return
         if self.headers.get_content_type() != "application/json":  # also forces a CORS preflight cross-origin
             return self.json(415, {"error": "content type must be application/json"})

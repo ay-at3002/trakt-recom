@@ -284,7 +284,7 @@ class VersionTest(unittest.TestCase):
         top = re.search(r"^## \[([^\]]+)\]", (ROOT / "CHANGELOG.md").read_text(), re.M).group(1)
         self.assertEqual(top, version)
         sent = {}
-        orig, saved = trakt.urllib.request.urlopen, trakt.client_id
+        orig, saved = trakt._opener, trakt.client_id
         trakt.client_id = lambda: "cid"
 
         class Resp:
@@ -292,11 +292,11 @@ class VersionTest(unittest.TestCase):
             def __enter__(self): return self
             def __exit__(self, *a): return False
             def read(self, *a): return b"[]"
-        trakt.urllib.request.urlopen = lambda req, timeout=0: sent.update(ua=req.get_header("User-agent")) or Resp()
+        trakt._opener = type("FakeOpener", (), {"open": staticmethod(lambda req, timeout=0: sent.update(ua=req.get_header("User-agent")) or Resp())})()
         try:
             trakt.call("/x")
         finally:
-            trakt.urllib.request.urlopen = orig
+            trakt._opener = orig
             trakt.client_id = saved
         self.assertEqual(sent["ua"], f"trakt-recom/{version}")
 
@@ -446,6 +446,32 @@ class BinScriptsTest(unittest.TestCase):
             self.assertTrue(self.pid_alive(other), f"{cmd} must not have killed pid {other}")
             self.assertFalse((self.repo / ".run" / "recom.pid").exists())
             self.write_pid(other)
+
+    def spawn_cmdline(self, script):
+        """pid of a detached sleeper started with the given shell command (a stand-in for a look-alike process)."""
+        r = subprocess.run(["sh", "-c", f"{script} >/dev/null 2>&1 & echo $!"], capture_output=True, text=True)
+        pid = int(r.stdout.strip())
+        self.addCleanup(self.reap, pid)
+        return pid
+
+    def test_pid_check_needs_python_with_server_py_as_an_argument(self):
+        server_py = self.repo.resolve() / "server.py"
+        py = f'{sys.executable} -B -c "import time; time.sleep(60)"'
+        lookalikes = {
+            "not python, path is an exact argument": f"sh -c 'sleep 60' sh {server_py}",
+            "python, path only inside another argument": f'{sys.executable} -B -c "import time; time.sleep(60); x = \'{server_py}\'"',
+            "python, path with a suffix": f"{py} {server_py}.bak",
+            "python, other repo's server.py": f"{py} /elsewhere/server.py",
+        }
+        for label, cmd in lookalikes.items():
+            pid = self.spawn_cmdline(cmd)
+            self.write_pid(pid)
+            r = self.run_recom("stop")
+            self.assertIn("not Recom's server", r.stderr, label)
+            self.assertTrue(self.pid_alive(pid), f"{label}: must not be signalled")
+        ours = self.spawn_cmdline(f"{py} {server_py}")
+        self.write_pid(ours)
+        self.assertIn(f"running pid {ours}", self.run_recom("status").stdout)
 
     def test_stop_terminates_our_server_and_waits_for_it(self):
         ours = self.spawn(ours=True)

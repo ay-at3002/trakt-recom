@@ -16,8 +16,16 @@ alive() {
   pid="$(cat "$PID" 2>/dev/null || true)"
   case "$pid" in ''|*[!0-9]*) echo "stale pid file (not a pid): removed" >&2; rm -f "$PID"; return 1 ;; esac
   cmd="$(ps -p "$pid" -o command= 2>/dev/null || true)"
+  # python running THIS repo's server.py as an argument: the command's first word is a python and the script
+  # argument is exactly $ROOT/server.py (a substring match would accept e.g. "vim $ROOT/server.py").
+  if printf '%s\n' "$cmd" | awk -v script="$ROOT/server.py" '
+      { n = split($0, a, " "); exe = a[1]; sub(/.*\//, "", exe)
+        if (exe !~ /^[Pp]ython([0-9.]*)?$/) exit 1
+        for (i = 2; i <= n; i++) if (a[i] == script) exit 0
+        exit 1 }'; then
+    return 0
+  fi
   case "$cmd" in
-    *"$ROOT/server.py"*) return 0 ;;
     *) echo "stale pid file (pid $pid is not Recom's server): removed, nothing was signalled" >&2; rm -f "$PID"; return 1 ;;
   esac
 }
