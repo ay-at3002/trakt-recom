@@ -1,7 +1,7 @@
 # Recom: low-level design
 
 Companion to [ARCHITECTURE.md](ARCHITECTURE.md). That file says what and why; this one says how, module by
-module, with the data structures, algorithms, concurrency rules and failure handling as built. Version 0.9.0
+module, with the data structures, algorithms, concurrency rules and failure handling as built. Version 0.10.0
 (`VERSION`). Everything here was read from the code. Numbers that were measured earlier and not re-run are labelled so;
 anything that could not be checked is marked UNVERIFIED.
 

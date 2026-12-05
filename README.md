@@ -3,7 +3,7 @@
 Personal recommendations from your Trakt ratings and watch history. It builds a time-decayed taste profile and shows
 strategy rows (top picks, watchlist, because you rated X, top genres, actors, niches, trending, most anticipated, in
 theaters, hidden gems), a vibe filter, feedback that changes the ranking, a title search, and an Insights dashboard.
-It runs on your own machine. The server uses only the Python 3 standard library. Version: see `VERSION` (0.9.0).
+It runs on your own machine. The server uses only the Python 3 standard library. Version: see `VERSION` (0.10.0).
 
 **Vibe filter.** Type what you feel like watching into the vibe box. Separate several vibes with commas ("scary, funny"; `;`,
 `/`, `+`, `|` and the words "and" and "but" also work, up to 6 including the chips). With no separator at all the text is split into
@@ -11,7 +11,7 @@ vibes for you, longest match first: "scary feel good" is *scary* plus *feel good
 "something" is dropped, and words nothing recognises are grouped into one keyword vibe. Each vibe is understood in this order: an exact Trakt tag
 ("dark comedy" is `dark-comedy`), a mood word ("scary", "cozy", "mind-bending", "tearjerker" map to weighted tags such as `horror`
 and its sub-genres, `iyashikei`, `surreal`), a two-word phrase ("feel good" is read as one phrase, not the word "good"), plurals
-("zombies" is `zombie`; "sword and sorcery" stays one vibe) and parts of tags ("robot" finds `giant-robot`). A misspelt word one typo away from a word Recom knows is read as that word: two neighbouring letters swapped in a word of five letters or more ("scray" is *scary*), or one letter added, dropped or changed when the longer word has six or more ("horor" is *horror*, "thriler" is *thriller*). The first letter must match, and words Recom already understands or that appear in any candidate's title, tagline or overview are never changed, so "scarf" stays "scarf" and "stone age" is not read as *stoner*. The tags shown for a vibe are ordered by weight, then by how many candidate titles carry them, so "scary" leads with `horror` rather than a rare tag. Standard library, no model. A word nothing recognises is searched for in the title,
+("zombies" is `zombie`; "sword and sorcery" stays one vibe) and parts of tags ("robot" finds `giant-robot`). A misspelt word one typo away from a word Recom knows is read as that word: two neighbouring letters swapped in a word of five letters or more ("scray" is *scary*), or one letter added, dropped or changed when the longer word has six or more ("horor" is *horror*, "thriler" is *thriller*). The first letter must match, and words Recom already understands or that appear in any candidate's title, tagline or overview are never changed, so "scarf" stays "scarf" and "stone age" is not read as *stoner*. The tags shown for a vibe are ordered by weight, then by how many candidate titles carry them, so "scary" leads with `horror` rather than a rare tag. Standard library, no model. The mood lexicon includes everyday words ("nervous" is *tense*, "lonely" is *sad*, "calm" is *cozy*), subjects people name a story by ("shark movies" is `animal-attack`, "cowboy stories" is `western`, "prison break", "dogs", "ninja", "casino"), kinds of programme ("standup", "nature documentary", "dating show") and situations ("date night", "family movie night", "rainy day", "something to fall asleep to", "late night"). "Late night" reads as dark and edgy (`psychological-thriller`, `horror`, `cult`) and also lists `talk-show` and `stand-up-comedy`, but it only shows what is in your candidate pool, which may hold no talk shows. Filler such as "movies", "shows", "story", "about" and "based" is dropped, so "based on a true story" is read as *true story* (`docudrama`, `true-crime`, `documentary`). A tag you type as such ("documentary") is always shown first, and tags of equal weight appear most common first, then general before specific. A word nothing recognises is searched for in the title,
 tagline and overview at a lower weight. A title's vibe score is the mean, over your vibes, of how well it fits each one, so titles
 that fit all of them rank first. The "Matches your vibe" row only lists titles that fit at least one vibe and is left out when fewer
 than four fit, so it is never padded with unrelated titles; it is built before the top picks, so top picks cannot empty it, and it is shown first when a vibe matches something, so the first title is the best vibe match. A vibe
@@ -46,7 +46,7 @@ Contributing.
 
 ![Vibe box with the text "scary" re-ranking the rows](docs/images/vibe-scary.png)
 
-*A vibe in action: typing `scary` shows how it was read (haunting, horror, possession and more) under the box, puts a "Matches your vibe" row first and adds a Vibe share to the match.*
+*A vibe in action: typing `scary` shows how it was read (horror, supernatural-horror, psychological-horror and more) under the box, puts a "Matches your vibe" row first and adds a Vibe share to the match.*
 
 <img src="docs/images/for-you-mobile.png" alt="Recom on a 375 px wide phone screen" width="280">
 
