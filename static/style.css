@@ -173,6 +173,9 @@ img { display: block; max-width: 100%; }
 .view-tools { justify-content: flex-end; margin-bottom: var(--s3); }
 .toolbar { display: grid; grid-template-columns: minmax(240px, 1fr) auto; gap: var(--s3) var(--s4); align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s4); }
 .vibe { display: flex; align-items: center; gap: var(--s2); background: var(--bg); border: 1px solid var(--field-border); border-radius: var(--r-pill); padding: 0 var(--s4); transition: border-color var(--d-fast), box-shadow var(--d-fast); }
+.vibe-wrap { min-width: 0; }
+.vibe-read { font-size: var(--t-xs); color: var(--text-2); }
+.vibe-read p { margin: var(--s2) var(--s4) 0; overflow-wrap: anywhere; }
 .vibe:focus-within { border-color: var(--red); box-shadow: 0 0 0 3px var(--accent-soft); }
 .vibe input { flex: 1; min-width: 0; background: none; border: 0; outline: none; padding: 11px 0; }
 .vibe input::placeholder { color: var(--muted); opacity: 1; }

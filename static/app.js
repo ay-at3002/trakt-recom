@@ -21,7 +21,7 @@ function app() {
     density: document.documentElement.dataset.density || "comfortable",
     collapsed: stored("collapsed", {}),   // widget id -> true when collapsed
     insightIds: INSIGHT_IDS,
-    vibe: "", chips: [],
+    vibe: "", chips: [], vibeInfo: [],   // vibeInfo: how the server read each vibe
     memoryIdx: stored("memoryIdx", 2),
     memoryLabels: MEMORY_LABELS,
     rows: [], profile: null, chipsAvail: [], hidden: [], insights: null, profileUrl: "",
@@ -161,11 +161,20 @@ function app() {
       track.scrollBy({ left: dir * track.clientWidth * 0.85, behavior: reduced() ? "auto" : "smooth" });
     },
 
+    // One line per vibe: how the server read it and how many unseen titles fit.
+    vibeLine(v) {
+      if (!v.matches) return `No unseen titles fit \u201c${v.text}\u201d yet. Try another word.`;
+      const n = `${v.matches} title${v.matches === 1 ? "" : "s"}`;
+      const tags = v.tags || [];
+      if (!tags.length) return `\u201c${v.text}\u201d \u2192 matched as words in descriptions \u00b7 ${n}`;
+      return `${v.text} \u2192 ${tags.slice(0, 3).join(", ")}${tags.length > 3 ? "\u2026" : ""} \u00b7 ${n}`;
+    },
+
     // ---- data ----
     // Merge a response into the existing row and item objects, so unchanged tiles keep their identity
     // and Alpine re-runs effects only for fields that really changed.
     apply(res) {
-      if (!res) { this.rows = []; this.profile = null; this.chipsAvail = []; this.hidden = []; return; }
+      if (!res) { this.rows = []; this.vibeInfo = []; this.profile = null; this.chipsAvail = []; this.hidden = []; return; }
       const same = (x, y) => x === y || JSON.stringify(x) === JSON.stringify(y);
       const oldRows = new Map(this.rows.map(r => [r.id, r]));
       this.rows = res.rows.map(nr => {
@@ -182,6 +191,7 @@ function app() {
         if (items.length !== old.items.length || items.some((x, i) => x !== old.items[i])) old.items = items;
         return old;
       });
+      this.vibeInfo = res.vibe || [];
       this.profile = res.profile; this.hidden = res.hidden; this.chipsAvail = res.chips;
       this.profileUrl = res.profile_url || this.profileUrl;
     },

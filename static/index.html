@@ -220,10 +220,15 @@
 
       <!-- tune bar -->
       <section class="toolbar" aria-label="Tune recommendations">
+        <div class="vibe-wrap">
         <label class="vibe">
           <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
-          <input type="search" x-model="vibe" @input.debounce.400ms="load()" placeholder="Set a vibe: slow-burn, witty, heist, cozy…" aria-label="Vibe">
+          <input type="search" x-model="vibe" @input.debounce.400ms="load()" placeholder="Set vibes: scary, feel good, slow-burn…" aria-label="Vibe">
         </label>
+        <div class="vibe-read" aria-live="polite">
+          <template x-if="vibe.trim()"><div><template x-for="v in vibeInfo" :key="v.text"><p x-text="vibeLine(v)"></p></template></div></template>
+        </div>
+        </div>
         <div class="memory">
           <label for="memory">Taste memory</label>
           <input id="memory" type="range" min="0" max="4" step="1" x-model.number="memoryIdx" @change="memoryChanged()" :aria-valuetext="memoryLabels[memoryIdx]">

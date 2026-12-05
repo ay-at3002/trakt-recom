@@ -389,3 +389,20 @@ test("stored values survive bad JSON in localStorage", () => {
   const again = loadApp();   // a fresh instance reads defaults without throwing
   assert.equal(again.app.view, "foryou");
 });
+
+test("vibeLine explains how a vibe was read, with zero and keyword-only cases", () => {
+  const { app } = loadApp();
+  assert.equal(app.vibeLine({ text: "scary", tags: ["horror", "haunting", "possession", "gore"], matches: 111 }), "scary → horror, haunting, possession… · 111 titles");
+  assert.equal(app.vibeLine({ text: "funny", tags: ["comedy"], matches: 1 }), "funny → comedy · 1 title");
+  assert.equal(app.vibeLine({ text: "xyzzy", tags: [], keywords: ["xyzzy"], matches: 7 }), "“xyzzy” → matched as words in descriptions · 7 titles");
+  assert.equal(app.vibeLine({ text: "zombies", tags: [], matches: 0 }), "No unseen titles fit “zombies” yet. Try another word.");
+});
+
+test("apply stores the vibe interpretation and defaults to empty", () => {
+  const { app } = loadApp();
+  const res = { rows: [], chips: [], hidden: [], profile: null, vibe: [{ text: "a", tags: [], matches: 0 }] };
+  app.apply(res);
+  assert.equal(app.vibeInfo.length, 1);
+  app.apply({ ...res, vibe: undefined });
+  assert.deepEqual(plain(app.vibeInfo), []);
+});

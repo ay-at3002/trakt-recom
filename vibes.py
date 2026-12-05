@@ -50,26 +50,26 @@ _MOODS = [
     _m("feel-good feelgood wholesome heartwarming uplifting cozy cosy comfort comforting warm sweet cute lighthearted"
        " light-hearted happy cheerful pleasant gentle soothing relaxing chill", {
         "iyashikei": 1, "slice-of-life": 0.9, "family": 0.7, "romcom": 0.7, "sitcom": 0.6, "workplace-comedy": 0.6,
-        "comedy": 0.5, "coming-of-age": 0.5, "children": 0.4, "friends-to-lovers": 0.6, "cooking-competition": 0.6,
+        "comedy": 0.4, "coming-of-age": 0.5, "children": 0.4, "friends-to-lovers": 0.6, "cooking-competition": 0.6,
         "travelogue": 0.6, "christmas": 0.6, "holiday": 0.6, "fairy-tale": 0.5, "dramedy": 0.5, "lifestyle": 0.5}),
     _m("sad tearjerker tear-jerker emotional cry crying heartbreaking heartbreak tragic depressing melancholy bittersweet"
        " moving touching", {
-        "tragedy": 1, "tragic-love": 1, "melodrama": 0.9, "romantic-drama": 0.8, "family-drama": 0.7, "drama": 0.5,
-        "psychological-drama": 0.5, "war": 0.4, "coming-of-age": 0.4}),
+        "tragedy": 1, "tragic-love": 1, "melodrama": 0.9, "romantic-drama": 0.8, "family-drama": 0.7, "drama": 0.4,
+        "psychological-drama": 0.4, "war": 0.4, "coming-of-age": 0.4}),
     _m("dark gritty bleak grim moody brooding heavy disturbing twisted", {
         "neo-noir": 1, "film-noir": 0.9, "psychological-thriller": 0.8, "psychological-drama": 0.8, "dark-fantasy": 0.9,
-        "crime": 0.6, "organized-crime": 0.7, "dystopia": 0.7, "post-apocalyptic-future": 0.6, "serial-killer": 0.7,
+        "crime": 0.4, "organized-crime": 0.7, "dystopia": 0.7, "post-apocalyptic-future": 0.6, "serial-killer": 0.7,
         "dark-comedy": 0.5, "anti-hero": 0.7, "tragedy": 0.5, "psychological-horror": 0.6, "revenge-thriller": 0.6,
         "seinen": 0.5}),
     _m("tense intense suspenseful suspense thrilling thriller gripping edge-of-seat nail-biting adrenaline", {
         "thriller": 1, "suspense": 1, "psychological-thriller": 1, "political-thriller": 0.9, "spy-thriller": 0.9,
         "revenge-thriller": 0.9, "comedy-thriller": 0.6, "erotic-thriller": 0.6, "christmas-thriller": 0.7,
-        "survival": 0.7, "home-invasion": 0.7, "heist": 0.6, "crime": 0.5, "stalker": 0.6}),
+        "survival": 0.7, "home-invasion": 0.7, "heist": 0.6, "crime": 0.4, "stalker": 0.6}),
     _m("mind-bending mindbending trippy cerebral smart clever intelligent thought-provoking philosophical complex"
        " twisty twist twists puzzle confusing", {
-        "psychological-thriller": 0.8, "science-fiction": 0.6, "time-travel": 0.9, "surreal": 1, "mystery": 0.7,
+        "psychological-thriller": 0.8, "science-fiction": 0.4, "time-travel": 0.9, "surreal": 1, "mystery": 0.4,
         "artificial-intelligence-a-i": 0.7, "cyberpunk": 0.6, "dystopia": 0.6, "neo-noir": 0.5, "cosmic-horror": 0.5,
-        "alternate-history": 0.6, "psychological-drama": 0.6, "murder-mystery": 0.5}),
+        "alternate-history": 0.6, "psychological-drama": 0.4, "murder-mystery": 0.5}),
     _m("weird strange quirky odd bizarre offbeat surreal absurd wacky", {
         "surreal": 1, "absurd": 1, "cult": 0.8, "b-movie": 0.7, "dark-comedy": 0.6, "adult-animation": 0.5,
         "stop-motion": 0.5, "farce": 0.5}),
@@ -132,7 +132,7 @@ _MOODS = [
         "animation": 1, "cartoon": 1, "computer-animation": 1, "hand-drawn-animation": 1, "stop-motion": 1,
         "adult-animation": 1, "anime": 0.9, "donghua": 0.9}),
     _m("binge bingeable addictive addicting", {
-        "thriller": 0.6, "mystery": 0.6, "murder-mystery": 0.6, "teen-drama": 0.5, "soap-opera": 0.5, "sitcom": 0.5,
+        "thriller": 0.4, "mystery": 0.4, "murder-mystery": 0.6, "teen-drama": 0.5, "soap-opera": 0.5, "sitcom": 0.5,
         "psychological-thriller": 0.6, "reality-competition": 0.5}),
     _m("musical music songs singing", {
         "musical": 1, "jukebox-musical": 1, "music": 1, "music-documentary": 0.8, "concert-film": 0.8,
@@ -164,19 +164,36 @@ def _norm(text):
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\- ]+", " ", text.lower())).strip()
 
 
-def _singular(w):
+def _singulars(w):
+    """Candidate singulars of `w`. "-ies" is ambiguous: "cities" -> "city" but "zombies" -> "zombie", and no rule tells
+    them apart, so both are returned and a caller matches against either (the likelier reading first)."""
     if len(w) > 4 and w.endswith("ies"):
-        return w[:-3] + "y"
+        return (w[:-3] + "y", w[:-1])
     if len(w) > 4 and w.endswith(("ches", "shes", "xes", "sses")):
-        return w[:-2]
+        return (w[:-2],)
     if len(w) > 3 and w.endswith("s") and not w.endswith(("ss", "us", "is")):
-        return w[:-1]
-    return w
+        return (w[:-1],)
+    return (w,)
 
 
-def split_vibes(text, chips=()):
-    """The vibes in the text box (comma, semicolon, slash, plus or ' and ' separated) followed by the chips."""
-    parts = [p for p in (_norm(p) for p in re.split(r"[,;/+|]|\band\b", text or "")) if p]
+def _singular(w):
+    return _singulars(w)[0]
+
+
+def _protect_tags(text, known):
+    """Join spans of the text that spell a known tag with "and" in it ("sword and sorcery" -> "sword-and-sorcery"), so
+    the split on " and " below cannot cut it in half."""
+    for tag in known:
+        if "-and-" in tag:
+            text = re.sub(r"(?<![a-z0-9])" + r"[\s-]+".join(map(re.escape, tag.split("-"))) + r"(?![a-z0-9])", tag, text)
+    return text
+
+
+def split_vibes(text, chips=(), known=None):
+    """The vibes in the text box (comma, semicolon, slash, plus or ' and ' separated) followed by the chips.
+    `known` is the set of tags to protect from the " and " split; default: the lexicon's tags."""
+    text = _protect_tags((text or "").lower(), KNOWN_TAGS if known is None else known)
+    parts = [p for p in (_norm(p) for p in re.split(r"[,;/+|]|(?<![a-z0-9-])and(?![a-z0-9-])", text)) if p]
     out, seen = [], set()
     for p in parts + [_norm(c) for c in chips if c]:
         if p and p not in seen:
@@ -210,19 +227,21 @@ def resolve(vibe, vocab):
                 keywords |= set(LEXICON.get(pair, {}).get("keywords", ()))
                 i += 2
                 continue
-            w, s = words[i], _singular(words[i])
+            w = words[i]
+            forms = _singulars(w)
+            s = forms[0]
             hit = False
-            for cand in dict.fromkeys((w, s, w[:-1] if w.endswith("s") else w)):  # "zombies" -> zombie
+            for cand in dict.fromkeys((w, *forms)):  # "zombies" -> zombie, "cities" -> city
                 if cand in vocab:
                     tags[cand] = max(tags.get(cand, 0.0), 1.0); hit = True
                 if cand in LEXICON:
                     _merge(tags, LEXICON[cand]["tags"]); keywords |= set(LEXICON[cand]["keywords"]); hit = True
             if not hit:
-                parts = {t: PART for t in vocab if s in t.split("-") and len(s) > 2}
+                parts = {t: PART for t in vocab if len(s) > 2 and any(f in t.split("-") for f in forms)}
                 if parts:
                     _merge(tags, parts); hit = True
             if not hit and len(s) > 2:
-                keywords.add(s)
+                keywords.update(forms)
             i += 1
     for t, w in list(tags.items()):  # family: "horror" -> "folk-horror", "comedy" -> "buddy-comedy"
         if w < 0.8:  # only strong tags spread, so "sad" (drama 0.5) does not pull in every *-drama
@@ -240,11 +259,11 @@ def resolve_all(text, chips, vocab):
     """`vocab`: tags seen in the catalogue. Lexicon tags are added so a known tag ("zombie") resolves even when no
     candidate carries it right now; the summary then reports zero matches instead of guessing."""
     vocab = set(vocab) | KNOWN_TAGS
-    return [resolve(v, vocab) for v in split_vibes(text, chips)]
+    return [resolve(v, vocab) for v in split_vibes(text, chips, vocab)]
 
 
 def words(text):
-    return {_singular(w) for w in re.findall(r"[a-z]+", text.lower())}
+    return {f for w in re.findall(r"[a-z]+", text.lower()) for f in _singulars(w)}
 
 
 def score(item_tags, item_text_words, resolved):
