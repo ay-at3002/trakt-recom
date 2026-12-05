@@ -166,4 +166,5 @@ scheme is an open trade-dress question (see `docs/product/COMPLIANCE.md`).
 
 - [Architecture, scope freeze and plan](docs/ARCHITECTURE.md)
 - [Low-level design](docs/LLD.md)
+- [QA checklist](docs/product/QA_CHECKLIST.md) (what QA runs on every PR, including browser acceptance)
 - [Changelog](CHANGELOG.md) and the product docs in `docs/product/` (decision log, operations runbook, release gates)
