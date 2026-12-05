@@ -55,7 +55,7 @@ _MOODS = [
        " light-hearted happy cheerful pleasant gentle soothing relaxing chill calm calming peaceful serene tender"
        " sentimental sunny upbeat bright mellow breezy easygoing laid-back joyful joyous playful delightful adorable"
        " lovely", {
-        "iyashikei": 1, "slice-of-life": 0.9, "family": 0.7, "romcom": 0.7, "sitcom": 0.6, "workplace-comedy": 0.6,
+        "slice-of-life": 1, "iyashikei": 0.8, "family": 0.7, "romcom": 0.7, "sitcom": 0.6, "workplace-comedy": 0.6,
         "comedy": 0.4, "coming-of-age": 0.5, "children": 0.4, "friends-to-lovers": 0.6, "cooking-competition": 0.6,
         "travelogue": 0.6, "christmas": 0.6, "holiday": 0.6, "fairy-tale": 0.5, "dramedy": 0.5, "lifestyle": 0.5}),
     _m("sad tearjerker tear-jerker emotional cry crying heartbreaking heartbreak tragic depressing melancholy bittersweet"
@@ -135,7 +135,7 @@ _MOODS = [
         "coming-of-age": 0.8, "slice-of-life": 0.8, "dramedy": 0.7, "iyashikei": 0.6, "family-drama": 0.6, "romcom": 0.5,
         "docudrama": 0.4, "sports-drama": 0.4}),
     _m("meditative contemplative quiet reflective introspective thoughtful pensive", {
-        "slice-of-life": 0.8, "iyashikei": 0.8, "psychological-drama": 0.8, "family-drama": 0.5, "neo-western": 0.5,
+        "slice-of-life": 0.8, "psychological-drama": 0.8, "iyashikei": 0.7, "family-drama": 0.5, "neo-western": 0.5,
         "magic-realism": 0.4, "historical-drama": 0.4}),
     _m("dreamy dreamlike ethereal hypnotic hazy", {
         "magic-realism": 1, "surreal": 0.9, "romantic-fantasy": 0.7, "fairy-tale": 0.5, "psychological-drama": 0.4,

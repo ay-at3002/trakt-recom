@@ -13,7 +13,8 @@ The version in the top entry must equal the `VERSION` file (a test enforces this
   that is also a mood word ("romance", "mystery", "action") now gets the mood's tags when typed on its own, as it already
   did inside a longer vibe ("romance" now includes `romcom` and `romantic-drama`). 113 new mood words, mostly everyday ones, join
   existing moods ("nervous" -> tense, "lonely" -> sad, "calm" -> cozy), plus new moods for war and anime and
-  "documentary" for true stories. **Data:** none.
+  "documentary" for true stories. Cozy, feel-good and calm now lead with `slice-of-life` instead of the niche anime tag
+  `iyashikei` (still included). **Data:** none.
 
 ### Changed
 - Vibe tags of equal weight are shown most common first (by how many candidate titles carry them), then general before

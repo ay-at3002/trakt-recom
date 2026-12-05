@@ -107,8 +107,8 @@ class ResolveTest(unittest.TestCase):
 
     def test_adjacent_words_read_as_a_phrase(self):
         r = vibes.resolve("feel good", VOCAB)
-        self.assertEqual(r["tags"]["iyashikei"], 1.0)
-        self.assertIn("slice-of-life", r["tags"])
+        self.assertEqual(r["tags"]["slice-of-life"], 1.0)  # the common tag leads, not the niche anime one
+        self.assertIn("iyashikei", r["tags"])
         self.assertNotIn("good", r["keywords"])  # "good" alone is never searched for
 
     def test_plural_resolves_to_the_tag(self):
@@ -311,7 +311,7 @@ class MoodRepairTest(unittest.TestCase):
         self.assertIn("detective", vibes.resolve_all("mystery", [], vibes.KNOWN_TAGS)[0]["tags"])
 
     def test_everyday_mood_words_resolve(self):
-        cases = {"nervous": "thriller", "lonely": "tragedy", "fun": "comedy", "calm": "iyashikei", "sinister": "horror",
+        cases = {"nervous": "thriller", "lonely": "tragedy", "fun": "comedy", "calm": "slice-of-life", "sinister": "horror",
                  "gloomy": "tragedy", "anime": "shounen", "war": "military", "documentary": "docudrama"}
         for word, tag in cases.items():
             self.assertIn(tag, vibes.resolve_all(word, [], vibes.KNOWN_TAGS)[0]["tags"], word)
@@ -385,7 +385,7 @@ class VibeRecommendTest(unittest.TestCase):
             d["overview"] = "A good man does good things"
         res = self.recommend(cozy + decoy, "feel good")
         self.assertEqual(len(res["vibe"]), 1)
-        self.assertEqual(res["vibe"][0]["tags"][0], "iyashikei")
+        self.assertEqual(res["vibe"][0]["tags"][:2], ["slice-of-life", "iyashikei"])
         self.assertEqual(res["vibe"][0]["keywords"], [])
         titles = {i["title"] for i in self.vibe_row(res)["items"]}
         self.assertTrue(titles)
@@ -483,7 +483,7 @@ class VibeRecommendTest(unittest.TestCase):
         res = self.recommend(pool, "scary feel good")
         self.assertEqual([v["text"] for v in res["vibe"]], ["scary", "feel good"])
         self.assertIn("horror", res["vibe"][0]["tags"])
-        self.assertEqual(res["vibe"][1]["tags"][0], "iyashikei")
+        self.assertEqual(res["vibe"][1]["tags"][:2], ["slice-of-life", "iyashikei"])
         self.assertEqual([v["matches"] for v in res["vibe"]], [6, 6])
 
     def test_sword_and_sorcery_is_one_vibe(self):
