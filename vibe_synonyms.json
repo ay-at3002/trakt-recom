@@ -9,6 +9,10 @@
    "alias": "absurd",
    "score": 0.84
   },
+  "adorable": {
+   "alias": "cute",
+   "score": 0.898
+  },
   "amusing": {
    "alias": "humor",
    "score": 0.866
@@ -17,6 +21,10 @@
    "alias": "ancient",
    "score": 0.855
   },
+  "baking-show": {
+   "alias": "baking",
+   "score": 0.814
+  },
   "bleakest": {
    "alias": "bleak",
    "score": 0.89
@@ -24,6 +32,10 @@
   "bone-chilling": {
    "alias": "chilling",
    "score": 0.873
+  },
+  "bright": {
+   "alias": "cheerful",
+   "score": 0.839
   },
   "calming": {
    "alias": "soothing",
@@ -69,10 +81,6 @@
    "alias": "heartbreaking",
    "score": 0.81
   },
-  "downbeat": {
-   "alias": "offbeat",
-   "score": 0.867
-  },
   "dreamlike": {
    "alias": "dreamy",
    "score": 0.861
@@ -84,6 +92,10 @@
   "enigmatic": {
    "alias": "mysterious",
    "score": 0.827
+  },
+  "fun": {
+   "alias": "laughs",
+   "score": 0.841
   },
   "ghostly": {
    "alias": "ghost",
@@ -109,6 +121,10 @@
    "alias": "heartbreaking",
    "score": 0.838
   },
+  "holiday-season": {
+   "alias": "holidays",
+   "score": 0.879
+  },
   "joyful": {
    "alias": "feelgood",
    "score": 0.821
@@ -129,6 +145,10 @@
    "alias": "lovey",
    "score": 0.871
   },
+  "mellow": {
+   "alias": "cheerful",
+   "score": 0.818
+  },
   "mobster": {
    "alias": "mob",
    "score": 0.88
@@ -136,6 +156,10 @@
   "motivating": {
    "alias": "motivational",
    "score": 0.859
+  },
+  "nervous": {
+   "alias": "uneasy",
+   "score": 0.855
   },
   "optimistic": {
    "alias": "hopeful",
@@ -201,6 +225,10 @@
    "alias": "spooky",
    "score": 0.901
   },
+  "sunny": {
+   "alias": "cheerful",
+   "score": 0.813
+  },
   "swoon": {
    "alias": "swoony",
    "score": 0.943
@@ -228,6 +256,10 @@
   "uncanny": {
    "alias": "surreal",
    "score": 0.827
+  },
+  "upbeat": {
+   "alias": "cheerful",
+   "score": 0.891
   },
   "voyage": {
    "alias": "journey",

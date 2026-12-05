@@ -1,5 +1,7 @@
 # Candidate vibe words for tools/build_vibe_synonyms.py. Hand-written by the Recom Data Science team; MIT, like the repo.
 # One lowercase word per line; '#' starts a comment. Words already in the lexicon or the tag vocabulary are skipped.
+# Removed after review because the model mapped them to the wrong mood: downbeat (-> offbeat; Security review),
+# summery (-> campy; DS review).
 # horror / unease
 macabre ghoulish grisly sinister menacing foreboding dread dreadful petrifying hair-raising bone-chilling spine-chilling
 uncanny ghostly spectral haunted demonic satanic diabolical occult cursed possessed morbid grim gruesome ghastly
@@ -11,7 +13,7 @@ lighthearted comical amusing laugh-out-loud uproarious slapstick farcical ridicu
 heartfelt tender sweet charming delightful heartening hopeful optimistic joyful joyous uplifting comforting
 calming relaxing peaceful serene feelgood homely snug hygge nostalgic sentimental innocent pure kind gentle
 # sad
-somber sombre mournful sorrowful grief grieving poignant wistful forlorn desolate gloomy downbeat devastating
+somber sombre mournful sorrowful grief grieving poignant wistful forlorn desolate gloomy devastating
 heart-wrenching gut-wrenching weepy weepie teary three-hanky
 # dark / gritty
 nihilistic bleakest brutal unflinching harrowing raw seedy sleazy grimy noirish shadowy murky dystopian
@@ -48,3 +50,12 @@ athletic competitive tournament championship olympic underdogs teamwork
 eccentric peculiar quirky offbeat weird surreal bizarre outlandish kooky campy kitschy trashy schlock pulpy
 gritty glossy stylish slick sleek artsy arthouse indie experimental avant-garde minimalist quiet contemplative
 introspective reflective thoughtful melancholic bittersweet earnest sincere tearful cathartic redemptive
+# everyday mood words (failure class a)
+fun easygoing breezy upbeat bright sunny lively bubbly feisty spirited mellow laid-back low-key
+sorrowing bitter angry furious anxious nervous lonely heartsick brave bold
+spicy saucy dirty raunchy naughty adorable lovable precious
+# situations and formats (failure class c)
+date-night rainy-day rainy sunday lazy-sunday late-night midnight bedtime-story weekend holiday-season
+halloween-night summer winter wintry snowy road-trip sleepover family-night girls-night
+miniseries anthology docuseries sitcoms cartoons standup stand-up sketch talk-show gameshow reality-tv
+nature wildlife cooking-show baking-show travel-show
