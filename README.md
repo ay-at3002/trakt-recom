@@ -5,6 +5,19 @@ strategy rows (top picks, watchlist, because you rated X, top genres, actors, ni
 theaters, hidden gems), a vibe filter, feedback that changes the ranking, a title search, and an Insights dashboard.
 It runs on your own machine. The server uses only the Python 3 standard library. Version: see `VERSION` (0.9.0).
 
+**Vibe filter.** Type what you feel like watching into the vibe box. Separate several vibes with commas ("scary, funny"; `;`,
+`/`, `+`, `|` and the word "and" also work, up to 6 including the chips). With no separator at all the text is split into
+vibes for you, longest match first: "scary feel good" is *scary* plus *feel good*, "dark comedy" stays one vibe, filler such as
+"something" is dropped, and words nothing recognises are grouped into one keyword vibe. Each vibe is understood in this order: an exact Trakt tag
+("dark comedy" is `dark-comedy`), a mood word ("scary", "cozy", "mind-bending", "tearjerker" map to weighted tags such as `horror`
+and its sub-genres, `iyashikei`, `surreal`), a two-word phrase ("feel good" is read as one phrase, not the word "good"), plurals
+("zombies" is `zombie`; "sword and sorcery" stays one vibe) and parts of tags ("robot" finds `giant-robot`). A word nothing recognises is searched for in the title,
+tagline and overview at a lower weight. A title's vibe score is the mean, over your vibes, of how well it fits each one, so titles
+that fit all of them rank first. The "Matches your vibe" row only lists titles that fit at least one vibe and is left out when fewer
+than four fit, so it is never padded with unrelated titles; it is built before the top picks, so top picks cannot empty it, and it is shown first when a vibe matches something, so the first title is the best vibe match. A vibe
+nothing matches is listed with 0 titles and does not change any score. The page shows how each vibe was read (the tags and how many titles
+fit) in plain words, also for chips on their own; screen readers get one spoken summary after you stop typing, not one per keystroke. A title says "Fits your vibe: scary, funny" or "Vibe match N%". Everything is local; nothing is sent anywhere.
+
 Recom never writes to your Trakt account. Like, not for me and already seen are stored locally in `feedback.json`.
 
 A plain click on a poster, title, the hero or a search result opens a title details dialog in the page (overview, tags, the
@@ -56,7 +69,7 @@ it and `http://[::1]:5173` is refused. A request that carries any other `Host` h
 | `bin/recom stop`, `status` | Check that the pid file belongs to this repo's `server.py` first (a stale pid file is removed and nothing is signalled), then stop (waiting up to 5 s) or report pid and version. |
 | `bin/recom logs`, `logs -n N` | Follow the log, or print the last N lines and return. |
 | `bin/recom backup` | Copies `feedback.json` (the only data Recom cannot rebuild) to `~/Backups/recom/` (override with `RECOM_BACKUP_DIR`), mode 0600, keeps the last 5. Refuses a directory inside the repo and refuses a file that Recom itself would not load (corrupt, malformed or newer), so a bad file never replaces a good backup. |
-| `bin/check`, `bin/check py`, `js`, `secrets` | Pre-commit checks, stopping at the first failure: Python tests plus a compile check (`py`), `node --check` on the JS files plus the JS unit tests (`js`), and a secrets guard (`secrets`; needs `git`). With no argument it runs all three (needs `node` and `git`). The guard fails if a secret-named file (`.env*`, `tokens*.json`, `feedback.json*`, `*.pem`, `*.bak`, `*.tmp`, `cache/`, `.run/`) is tracked, staged, or untracked and not ignored, and checks that nine sample paths are git-ignored. It then scans the staged diff and fails if it contains the Trakt client ID from `.env`, an OAuth token, or something shaped like an API key. Last, it warns (without failing) when code under `*.py`, `static/` or `bin/` is staged without a `README.md` change. It does not scan git history. The test runs get no `GIT_*` environment variables (git sets `GIT_DIR` and `GIT_INDEX_FILE` while a hook runs, and temp-repo tests that inherited them acted on the real repo); in a linked worktree (no `.env` of its own) the client-ID scan reads the main worktree's `.env`. |
+| `bin/check`, `bin/check py`, `js`, `secrets` | Pre-commit checks, stopping at the first failure: Python tests plus a compile check (`py`), `node --check` on the JS files plus the JS unit tests (`js`), and a secrets guard (`secrets`; needs `git`). With no argument it runs all three (needs `node` and `git`). The guard fails if a secret-named file (`.env*`, `tokens*.json`, `feedback.json*`, `*.pem`, `*.bak`, `*.tmp`, `cache/`, `.run/`) is tracked, staged, or untracked and not ignored, and checks that nine sample paths are git-ignored. It then scans the staged diff and fails if it contains the Trakt client ID from `.env`, an OAuth token, or something shaped like an API key. Last, it warns (without failing) when code under `*.py`, `static/` or `bin/` is staged without a `README.md` change. It does not scan git history. The test runs get no `GIT_*` environment variables (git sets `GIT_DIR` and `GIT_INDEX_FILE` while a hook runs, and temp-repo tests that inherited them acted on the real repo); the compile check includes `vibes.py`; in a linked worktree (no `.env` of its own) the client-ID scan reads the main worktree's `.env`. |
 | `bin/check install-hook` | Installs `bin/check` as the git pre-commit hook; refuses to overwrite an existing hook. |
 
 `.run/`, `cache/`, `tokens.json`, `feedback.json` and the other local files are in `.gitignore`.
