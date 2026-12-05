@@ -5,97 +5,60 @@ versions follow [Semantic Versioning](https://semver.org/) for a local app (see 
 Every entry ends with a **Data** line: whether the upgrade resyncs the cache, migrates `feedback.json`, or touches no data.
 The version in the top entry must equal the `VERSION` file (a test enforces this).
 
-## Unreleased
+## [0.10.0] - 2026-12-06
 
-### Fixed
-- Vibes that let in wrong titles through one broad tag (found by a title-level audit): "heist" listed every crime title
-  (it pulled in `crime` at full weight since the genre-word change), "documentary" listed biopics (`docudrama` led),
-  "meditative" crime dramas (`psychological-drama`), "dreamy" horror and war films (`surreal`), "hopeful" teen and
-  action films (`coming-of-age`). A specific tag that is also a mood word now fits only its own titles; its related
-  tags still show and rank, below the fit line; broad genres are never merged into it. "documentary" has its own mood,
-  and the three broad mood tags are below the fit line. "children" and "cartoon" still mean family and animation.
-  Title-level fit on 12 audited vibes: 0.55 -> 0.70 (QA). **Data:** none.
+Vibe understanding: the vibe box now reads moods, phrases, subjects, formats, situations and several vibes at once, and the page
+shows how each vibe was read.
 
 ### Added
-- Vibe formats and situations (proposal 03, QA class c): 20 hand-written entries map a kind of programme ("standup",
-  "sketch show", "nature documentary", "travel show", "concert", "cartoons for adults", "dating show") or a situation
-  ("date night", "rainy day", "late night", "lazy sunday", "sleepover", "family movie night", "girls night in", "comfort
-  watch", "something to fall asleep to", "halloween night", "summer", "short episodes") to tags. "miniseries" still has
-  no tag to map to. Held-out recall 0.570 -> 0.575; QA's format and situation set 0.510 -> 0.557. **Data:** none.
-
-### Added
-- Vibe subjects: nouns people name a story by now resolve to tags ("shark movies" -> `animal-attack`, "cowboy stories" ->
-  `western`, "con artists" -> `heist`, "cop show" -> `police-procedural`, "small town", "prison break", "ninja", "royal",
-  "ocean", "wedding", "racing", "talking animals", "casino"). "story", "stories", "tale", "about" and "based" are filler, and
-  generic tag parts ("post", "one", "man") no longer match on their own ("post office" is not post-apocalyptic). Pets
-  never pull in `animal-attack`, and "prison" no longer pulls in the niche `women-s-prison` tag.
-  **Data:** none.
-
-### Fixed
-- Vibe moods that carried the wrong tags: "hopeful" no longer leads with sports and boxing, "meditative" no longer
-  leads with slow-burn-romance, "dreamy" no longer reads as children and family; each now has its own mood. A genre word
-  that is also a mood word ("romance", "mystery", "action") now also gets its mood's three strongest tags ("romance" now
-  includes `romantic-drama`), on every path; a tag typed as such ("documentary") is always shown first. 113 new mood words, mostly everyday ones, join
-  existing moods ("nervous" -> tense, "lonely" -> sad, "calm" -> cozy), plus new moods for war and anime and
-  "documentary" for true stories. Cozy, feel-good and calm now lead with `slice-of-life` instead of the niche anime tag
-  `iyashikei` (still included). Held-out recall 0.535 -> 0.566, P@3 0.480 -> 0.509 (QA, 57 terms). **Data:** none.
-
-### Changed
-- Vibe tags of equal weight are shown most common first (by how many candidate titles carry them), then general before
-  specific. A word that appears in any candidate's title, tagline or overview is never typo-corrected, so "stone age" is no
-  longer read as `stoner-comedy`. `engine.recommend` passes tag counts and catalogue words to `vibes.resolve_all`.
-  `tests/data/vibe_eval.json` gains `tag_counts` from Trakt's public lists. Dev set recall 0.781 -> 0.775 (neutral; rare
-  tags such as `haunting` drop out of the top 6); held-out re-baseline by QA. **Data:** none.
-
-### Added
-- Vibe typo tolerance and lexicon gaps. A word one typo away from a known word is read as that word (Damerau-Levenshtein
-  distance 1, same first letter; a swap from 5 letters, "scray" -> scary; an added, dropped or changed letter from 6, "horor"
-  -> horror; no model); "but" separates vibes like "and"; new moods for pirates, cooking and baking, whimsical,
-  unsettling, witty banter, cutthroat, revenge, friendship, campy and romantic comedy; "edge of your seat" and "binge worthy"
-  resolve; "uplifting" now means inspiring. Tags that tie in weight are shown in lexicon order, so "scary" shows `horror` first.
-  Vibe results no longer depend on Python's hash seed (tag order was set order).
-  Held-out recall (the headline: QA's set without the 2 terms disclosed to DS, 18 terms, small): 0.519 -> 0.574, precision
-  0.508 -> 0.541; all 20 terms 0.467 -> 0.554. Team dev set: 0.522 ->
-  0.781, mostly from lexicon entries written for those terms; the test floor is now 0.75. **Data:** none.
-- `bin/vibe-eval` and `tests/data/vibe_eval.json`: an offline evaluation of vibe understanding (42 labelled terms; recall and
-  precision of the top 6 tags, terms that resolve to nothing) with a test that holds a recall floor. `bin/vibe-eval-laya` is a
-  research probe for the optional Laya classifier; findings and a no-go for request-time use are in `docs/product/VIBE_EVAL.md`.
-- Vibe understanding. The vibe box takes several vibes separated by commas (also `;`, `/`, `+`, `|` and the word "and"), up to 6
-  with the chips. Each vibe is read as a mood ("scary" -> horror and its sub-genres, "feel good" -> iyashikei, slice-of-life,
-  ...), an exact Trakt tag ("dark comedy" -> `dark-comedy`), an adjacent-word phrase, a plural ("zombies" -> `zombie`) or part of
+- Vibe understanding. The vibe box takes several vibes separated by commas (also `;`, `/`, `+`, `|` and the words "and" and "but"),
+  up to 6 with the chips. Each vibe is read as an exact Trakt tag ("dark comedy" -> `dark-comedy`), a mood ("scary" -> horror and
+  its sub-genres, "feel good" -> slice-of-life and iyashikei), an adjacent-word phrase, a plural ("zombies" -> `zombie`) or part of
   a tag, with a keyword fallback on title, tagline and overview. `vibes.py` holds the mood lexicon and the pure functions.
-- `/api/recs` returns a top-level `vibe` list: for each vibe, the text, the tags it was read as, any plain keywords and how many
-  unseen titles fit it, so the page can show what was understood.
-- Why-text "Fits your vibe: a, b" names the vibes a title fits when there are several.
-- `tests/test_vibes.py`.
+- `/api/recs` returns a top-level `vibe` list (text, tags it was read as, plain keywords, number of unseen titles that fit), so the
+  page shows what was understood, and a spoken summary for screen readers. Why-text "Fits your vibe: a, b" names the vibes a title fits.
+- Typo tolerance: a word one typo away from a known word is read as that word (a swap from 5 letters, "scray" -> scary; an added,
+  dropped or changed letter from 6, "horor" -> horror). Standard library, no model. Words in any candidate's title, tagline or
+  overview are never corrected ("stone age" stays "stone age").
+- 113 everyday mood words ("nervous" -> tense, "lonely" -> sad, "calm" -> cozy), new moods (pirates, cooking and baking, whimsical,
+  unsettling, witty banter, cutthroat, revenge, friendship, campy, romantic comedy, war, anime, true stories) and phrases
+  ("edge of your seat", "binge worthy").
+- Subjects people name a story by ("shark movies" -> `animal-attack`, "cowboy stories" -> `western`, "con artists" -> `heist`,
+  "prison break", "ninja", "casino", "dogs"); "story", "stories", "tale", "about" and "based" are filler.
+- 20 formats and situations ("standup", "nature documentary", "dating show", "date night", "rainy day", "family movie night",
+  "something to fall asleep to", "late night"). "Late night" also lists `talk-show` and `stand-up-comedy`, which only show when the
+  candidate pool has such titles.
+- `bin/vibe-eval` and `tests/data/vibe_eval.json`: an offline evaluation of vibe understanding with a test that holds a recall floor.
+  `bin/vibe-eval-laya` is a research probe for the optional Laya classifier (`docs/product/VIBE_EVAL.md`).
+- `tests/test_vibes.py`. Blurred screenshots in the README; MIT licence and Trakt terms review; commit-time secret scan.
 
 ### Changed
-- The vibe score is the mean over vibes of the title's best match, not a word overlap, and the "Matches your vibe" row lists only
-  titles that fit at least one vibe (those fitting more vibes first) and is omitted below 4. It no longer pads with zero-score titles.
-  "scary" used to match nothing because tags say `horror`, and "feel good" matched "good" in random overviews.
+- The vibe score is the mean over vibes of the title's best match, not a word overlap. The "Matches your vibe" row lists only titles
+  that fit at least one vibe (those fitting more vibes first), is omitted below 4, is built before the top picks and is shown first.
+- Tags of equal weight are shown most common first (by how many candidate titles carry them), then general before specific. A tag
+  typed as such ("documentary") is always shown first. Results no longer depend on Python's hash seed.
+- Cozy, feel-good and calm lead with `slice-of-life` instead of the niche anime tag `iyashikei`. A genre word that is also a mood
+  word ("romance", "mystery", "action") also gets its mood's three strongest tags.
+- `/api/*` requests must carry `X-Recom: 1` (the app sends it); calls without it get 403. Calls to the Trakt API no longer follow
+  redirects, and artwork URLs are validated. `bin/recom` only trusts a pid file when the process is this repo's `server.py`.
 
-### Changed (hardening)
-- `/api/*` requests must carry `X-Recom: 1` (the app sends it); calls without it get 403.
-- Calls to the Trakt API no longer follow redirects, so credentials are never re-sent elsewhere.
-- `bin/recom` only trusts a pid file when the process is a python running this repo's `server.py` as an argument.
+### Fixed
+- A vibe no longer lets wrong titles in through one broad tag (found by a title-level audit): "heist" listed every crime title, "documentary" biopics, "meditative" crime dramas, "dreamy" horror and war films, "hopeful" teen and action films. A specific tag that is also a mood word now fits only its own titles; its related tags still show and rank, below the fit line, and broad genres are never merged into it. "documentary" has its own mood; "children" and "cartoon" still mean family and animation. A vibe whose tags are rare in the pool ("meditative" on movies today) now says nothing fits instead of listing unrelated titles. Title-level fit on 12 audited vibes 0.55 -> 0.70 (QA).
+- The "You tend to skip" taste tags are no longer displaced by the page layout (a CSS fix).
+- Moods that carried the wrong tags: "hopeful" no longer leads with sports, "meditative" with slow-burn-romance, "dreamy" with
+  children and family. Broad genres sit below the fit threshold unless the genre is the mood, so "sad" no longer fits most dramas.
+- "scary" used to match nothing and "feel good" matched "good" in random overviews. Filler (movies, shows, film) is dropped, "-ies"
+  plurals match, tags with "and" ("sword and sorcery") survive the split, and unseparated vibes ("scary feel good") are split.
+- A vibe that matches nothing no longer changes any score; it is listed with 0 matches.
+- Generic tag parts ("post", "one", "man") no longer match alone ("post office" is not post-apocalyptic); pets no longer pull in
+  `animal-attack`, and "prison" no longer pulls in `women-s-prison`.
+- The pre-commit hook no longer touches the real repo (tests and `bin/check` strip `GIT_*`), and `bin/check` compiles `vibes.py`.
+- "Late night" also covers late-night TV.
 
-### Fixed (vibe)
-- The vibe row is built before the top picks, so top picks can no longer take every fitting title: whenever 4 or more titles fit
-  a vibe there is a row (and it is shown first, so the hero is the best vibe match; with no live vibe top picks stay first).
-- "-ies" plurals: `vibes.words` and unknown-word keywords keep both readings (city/cities, zombie/zombies), so "zombies" matches.
-- Broad genres (drama, comedy, crime, science-fiction, mystery, thriller) in the mood lexicon now sit below the fit threshold unless
-  the genre is the mood, so "sad" no longer fits most dramas. A test keeps every mood under about 40% of a realistic pool.
-- A vibe that matches no candidate ("xyzzy") no longer adds weight to the score denominator; scores equal those with no vibe.
-  It is still listed with 0 matches.
-- Filler words (movies, shows, film) are dropped before matching, so "scary movies" is one vibe, not a second empty one.
-- Vibes typed with spaces and no separator ("scary feel good") are split into vibes, longest tag or phrase first, instead of being
-  read as one vibe from the first word only.
-- Tags with "and" in them ("sword and sorcery") are protected from the split on "and".
-
-### Fixed (tooling)
-- The pre-commit hook no longer touches the real repo: git runs hooks with `GIT_DIR` and `GIT_INDEX_FILE` set, and the release
-  tests' temp-repo git calls inherited them (this flipped `core.bare`). Tests and `bin/check` now strip `GIT_*` for test runs.
-- `bin/check` compiles `vibes.py` and finds `.env` in the main worktree, so commits made in a linked worktree get the client-ID scan.
+### Not adopted
+- Laya as a request-time classifier: no-go (`docs/product/VIBE_EVAL.md`); `vibes.py` stays standard library.
+- A synonym table from a local embedding model (BAAI/bge-small-en-v1.5): QA found 9-10% wrong entries against a 5% limit and no
+  held-out gain, so the proposal was closed.
 
 ### Data
 - No data touched: the cache and `feedback.json` are unchanged.
