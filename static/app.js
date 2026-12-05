@@ -10,6 +10,20 @@ function store(key, value) {
 }
 const PARTS = [["consensus", "Crowd rating"], ["taste", "Your taste"], ["source", "Trakt signals"], ["vibe", "Vibe"], ["feedback", "Your feedback"]];
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Artwork URLs end up in src attributes and in a CSS url('...'): accept only https URLs on trakt.tv or its subdomains,
+// with no credentials and nothing that could break out of the quotes. Anything else becomes null (no image).
+function safeArtUrl(u) {
+  if (typeof u !== "string" || /[\s'"()<>\\]/.test(u)) return null;
+  try {
+    const x = new URL(u);
+    const ok = x.protocol === "https:" && !x.username && !x.password && (x.hostname === "trakt.tv" || x.hostname.endsWith(".trakt.tv"));
+    return ok ? x.href : null;
+  } catch { return null; }
+}
+function cleanArt(it) {
+  if (it) for (const k of ["poster", "fanart", "logo"]) if (k in it) it[k] = safeArtUrl(it[k]);
+  return it;
+}
 const listOf = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
 
 function app() {
@@ -184,6 +198,7 @@ function app() {
     // and Alpine re-runs effects only for fields that really changed.
     apply(res) {
       if (!res) { this.rows = []; this.vibeInfo = []; this.profile = null; this.chipsAvail = []; this.hidden = []; return; }
+      res.rows.forEach(r => r.items.forEach(cleanArt));   // artwork is validated once, where data enters
       const same = (x, y) => x === y || JSON.stringify(x) === JSON.stringify(y);
       const oldRows = new Map(this.rows.map(r => [r.id, r]));
       this.rows = res.rows.map(nr => {
@@ -274,7 +289,7 @@ function app() {
         if (r.status === 401) { this.auth = false; return; }
         const res = await r.json();
         if (!r.ok) throw new Error(res.error || "Search failed");
-        this.sRes = res.results; this.sResQ = q; this.sIdx = res.results.length ? 0 : -1;
+        this.sRes = res.results.map(cleanArt); this.sResQ = q; this.sIdx = res.results.length ? 0 : -1;
       } catch (e) {
         if (e.name !== "AbortError") { this.sRes = []; this.sResQ = ""; this.sError = true; this.say(`Search failed: ${e.message}. Try again.`); }
       } finally {

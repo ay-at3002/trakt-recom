@@ -26,6 +26,34 @@ match breakdown and feedback buttons); a modified click (Cmd/Ctrl/middle click) 
 Source: https://github.com/ay-at3002/trakt-recom (public). Local data and credentials never leave your machine; see Privacy and
 Contributing.
 
+## Screenshots
+
+![Recom For you page, dark theme: top pick hero and the first recommendation rows](docs/images/for-you-dark.png)
+
+*For you, dark theme (the default): the top pick with its match breakdown, the vibe and taste controls, and the first row.*
+
+![Recom For you page, light theme](docs/images/for-you-light.png)
+
+*The same page in the light theme.*
+
+![Title details dialog showing the match breakdown and feedback buttons](docs/images/title-detail.png)
+
+*Title details: overview, tags, what the match is made of (crowd rating, your taste, Trakt signals) and feedback buttons.*
+
+![Insights dashboard with taste radar, rating histogram, decades, languages and activity](docs/images/insights.png)
+
+*Insights: what the model learned about you, how you rate and how healthy the recommendations are.*
+
+![Vibe box with the text "scary" re-ranking the rows](docs/images/vibe-scary.png)
+
+*A vibe in action: typing `scary` shows how it was read (haunting, horror, possession and more) under the box, puts a "Matches your vibe" row first and adds a Vibe share to the match.*
+
+<img src="docs/images/for-you-mobile.png" alt="Recom on a 375 px wide phone screen" width="280">
+
+*The same page at phone width (375 px).*
+
+Artwork is blurred in these screenshots; the app shows real posters from Trakt.
+
 ## Requirements
 
 - Python 3.10 or later (standard library only, no `pip install`). Developed and tested on 3.13.9. The 3.10 floor is inferred from the
@@ -168,4 +196,5 @@ scheme is an open trade-dress question (see `docs/product/COMPLIANCE.md`).
 
 - [Architecture, scope freeze and plan](docs/ARCHITECTURE.md)
 - [Low-level design](docs/LLD.md)
+- [Standout feature proposals](docs/product/STANDOUT_FEATURES.md) (14 ideas, top 5 ranked, and what to build first)
 - [Changelog](CHANGELOG.md) and the product docs in `docs/product/` (decision log, operations runbook, release gates)
