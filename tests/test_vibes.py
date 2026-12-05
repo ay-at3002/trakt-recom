@@ -107,15 +107,18 @@ class ResolveTest(unittest.TestCase):
 
     def test_adjacent_words_read_as_a_phrase(self):
         r = vibes.resolve("feel good", VOCAB)
-        self.assertEqual(r["tags"]["iyashikei"], 1.0)
-        self.assertIn("slice-of-life", r["tags"])
+        self.assertEqual(r["tags"]["slice-of-life"], 1.0)  # the common tag leads, not the niche anime one
+        self.assertIn("iyashikei", r["tags"])
         self.assertNotIn("good", r["keywords"])  # "good" alone is never searched for
 
     def test_plural_resolves_to_the_tag(self):
         self.assertEqual(vibes.resolve("zombies", VOCAB)["tags"]["zombie"], 1.0)
 
     def test_strong_tag_spreads_to_its_family(self):
-        r = vibes.resolve("horror", VOCAB)  # exact tag, weight 1: folk-horror follows at FAMILY
+        r = vibes.resolve("western", {"western", "neo-western"})  # exact tag, weight 1: neo-western follows at FAMILY
+        self.assertEqual(r["tags"]["western"], 1.0)
+        self.assertAlmostEqual(r["tags"]["neo-western"], vibes.FAMILY)
+        r = vibes.resolve("horror", VOCAB)  # also a mood word now, but a genre tag adds only its mood's 3 strongest tags
         self.assertEqual(r["tags"]["horror"], 1.0)
         self.assertAlmostEqual(r["tags"]["folk-horror"], vibes.FAMILY)
 
@@ -291,6 +294,36 @@ class TypoAndGapTest(unittest.TestCase):
             self.assertIn(tag, {t for x in r for t in x["tags"]}, text)
 
 
+class MoodRepairTest(unittest.TestCase):
+    def top(self, text):
+        return vibes.summary(vibes.resolve_all(text, [], vibes.KNOWN_TAGS), [0])[0]["tags"]
+
+    def test_hopeful_meditative_and_dreamy_lead_with_their_own_mood(self):
+        self.assertFalse({"sports", "boxing", "mountaineering"} & set(self.top("hopeful")[:3]), self.top("hopeful"))
+        self.assertNotEqual(self.top("meditative")[0], "slow-burn-romance")
+        self.assertFalse({"children", "family"} & set(self.top("dreamy")), self.top("dreamy"))
+        self.assertEqual(self.top("dreamy")[0], "magic-realism")
+
+    def test_a_tag_that_is_also_a_mood_word_gets_the_mood_on_every_path(self):
+        alone = vibes.resolve_all("romance", [], vibes.KNOWN_TAGS)[0]["tags"]
+        self.assertIn("romantic-drama", alone)  # before: only romance and *-romance
+        self.assertNotIn("romcom", alone)  # capped: only the mood's GENRE_MOOD_CAP strongest tags
+        self.assertEqual(alone, vibes.resolve_all("romance please", [], vibes.KNOWN_TAGS)[0]["tags"])  # word path agrees
+        self.assertIn("detective", vibes.resolve_all("mystery", [], vibes.KNOWN_TAGS)[0]["tags"])
+
+    def test_an_exact_tag_is_shown_first_and_action_keeps_action_comedy(self):
+        vocab = {"documentary": 30, "docudrama": 132, "action": 1728, "one-man-army": 205, "action-hero": 30,
+                 "martial-arts": 150, "kung-fu": 31, "combat": 32, "action-comedy": 8}
+        self.assertEqual(vibes.summary(vibes.resolve_all("documentary", [], vocab), [0])[0]["tags"][0], "documentary")
+        self.assertIn("action-comedy", vibes.summary(vibes.resolve_all("action", [], vocab), [0])[0]["tags"])
+
+    def test_everyday_mood_words_resolve(self):
+        cases = {"nervous": "thriller", "lonely": "tragedy", "fun": "comedy", "calm": "slice-of-life", "sinister": "horror",
+                 "gloomy": "tragedy", "anime": "shounen", "war": "military", "documentary": "docudrama"}
+        for word, tag in cases.items():
+            self.assertIn(tag, vibes.resolve_all(word, [], vibes.KNOWN_TAGS)[0]["tags"], word)
+
+
 class SummaryTest(unittest.TestCase):
     def test_shape_and_order(self):
         r = vibes.resolve_all("scary, xyzzy", [], VOCAB)
@@ -359,7 +392,7 @@ class VibeRecommendTest(unittest.TestCase):
             d["overview"] = "A good man does good things"
         res = self.recommend(cozy + decoy, "feel good")
         self.assertEqual(len(res["vibe"]), 1)
-        self.assertEqual(res["vibe"][0]["tags"][0], "iyashikei")
+        self.assertEqual(res["vibe"][0]["tags"][:2], ["slice-of-life", "iyashikei"])
         self.assertEqual(res["vibe"][0]["keywords"], [])
         titles = {i["title"] for i in self.vibe_row(res)["items"]}
         self.assertTrue(titles)
@@ -457,7 +490,7 @@ class VibeRecommendTest(unittest.TestCase):
         res = self.recommend(pool, "scary feel good")
         self.assertEqual([v["text"] for v in res["vibe"]], ["scary", "feel good"])
         self.assertIn("horror", res["vibe"][0]["tags"])
-        self.assertEqual(res["vibe"][1]["tags"][0], "iyashikei")
+        self.assertEqual(res["vibe"][1]["tags"][:2], ["slice-of-life", "iyashikei"])
         self.assertEqual([v["matches"] for v in res["vibe"]], [6, 6])
 
     def test_sword_and_sorcery_is_one_vibe(self):

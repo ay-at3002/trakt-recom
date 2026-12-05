@@ -16,6 +16,7 @@ PART = 0.7            # a word that is one part of a tag: "robot" -> "giant-robo
 MAX_VIBES = 6
 TYPO_SWAP_LEN = 5     # an adjacent swap is a typo from 5 letters: "scray" -> "scary"
 TYPO_EDIT_LEN = 6     # one letter added, dropped or changed only from 6 (longer word): "scarf" is not "scary"
+GENRE_MOOD_CAP = 3    # a genre tag typed as a word ("romance") adds only its mood's 3 strongest tags (precision)
 FIT = 0.5             # a title "fits" a vibe at this weight or more (rows, counts, why-text)
 
 FILLER = set("""a an the and or of to in on with for something some show shows series movie movies film films tv
@@ -30,7 +31,8 @@ def _m(aliases, tags, keywords=()):
 # mood -> {tag: weight}. Weights: 1 = the mood itself, ~0.7 = usually fits, ~0.4 = sometimes fits.
 _MOODS = [
     _m("scary spooky creepy terrifying frightening horrifying chilling eerie haunting nightmare nightmarish fear afraid"
-       " jumpscare jumpscares shiver goosebumps", {
+       " jumpscare jumpscares shiver goosebumps horror sinister menacing macabre dread dreadful ghostly spectral ghoulish"
+       " scariest spookiest creepiest freaky", {
         "horror": 1, "supernatural-horror": 1, "psychological-horror": 1, "folk-horror": 1, "cosmic-horror": 1,
         "body-horror": 0.9, "gothic-horror": 1, "survival-horror": 1, "sci-fi-horror": 0.9, "teen-horror": 0.9,
         "holiday-horror": 0.8, "horror-anthology": 1, "haunted-house": 1, "haunting": 1, "possession": 1, "occult": 0.9,
@@ -39,10 +41,11 @@ _MOODS = [
         "nightmare": 0.9, "halloween": 0.7, "gore": 0.6, "stalker": 0.6, "serial-killer": 0.5, "suspense": 0.4,
         "psychological-thriller": 0.4, "supernatural": 0.5, "gothic": 0.6},
        ["haunted", "terrifying", "terror", "nightmare", "demonic", "possessed", "sinister", "evil", "curse", "cursed"]),
-    _m("gory bloody gruesome brutal violent splatter", {
+    _m("gory bloody gruesome brutal violent splatter savage vicious grisly", {
         "gore": 1, "slasher": 0.9, "body-horror": 0.9, "cannibal": 0.8, "horror": 0.6, "revenge-thriller": 0.5,
         "one-man-army": 0.5, "martial-arts": 0.3}),
-    _m("funny hilarious comedy comedic laugh laughs lol humor humour silly goofy", {
+    _m("funny hilarious comedy comedic laugh laughs lol humor humour silly goofy fun entertaining amusing comical"
+       " hysterical", {
         "comedy": 1, "sitcom": 1, "romcom": 0.8, "dark-comedy": 0.9, "workplace-comedy": 1, "buddy-comedy": 1,
         "slapstick-comedy": 1, "screwball-comedy": 1, "sketch-comedy": 1, "stand-up-comedy": 1, "stoner-comedy": 0.9,
         "teen-comedy": 0.9, "sex-comedy": 0.7, "action-comedy": 0.9, "horror-comedy": 0.8, "parody": 0.9, "farce": 0.9,
@@ -50,51 +53,56 @@ _MOODS = [
     _m("dark-humor dark-humour black-comedy deadpan cynical", {
         "dark-comedy": 1, "satire": 0.7, "absurd": 0.6, "adult-animation": 0.5, "political-satire": 0.6}),
     _m("feel-good feelgood wholesome heartwarming cozy cosy comfort comforting warm sweet cute lighthearted"
-       " light-hearted happy cheerful pleasant gentle soothing relaxing chill", {
-        "iyashikei": 1, "slice-of-life": 0.9, "family": 0.7, "romcom": 0.7, "sitcom": 0.6, "workplace-comedy": 0.6,
+       " light-hearted happy cheerful pleasant gentle soothing relaxing chill calm calming peaceful serene tender"
+       " sentimental sunny upbeat bright mellow breezy easygoing laid-back joyful joyous playful delightful adorable"
+       " lovely", {
+        "slice-of-life": 1, "iyashikei": 0.8, "family": 0.7, "romcom": 0.7, "sitcom": 0.6, "workplace-comedy": 0.6,
         "comedy": 0.4, "coming-of-age": 0.5, "children": 0.4, "friends-to-lovers": 0.6, "cooking-competition": 0.6,
         "travelogue": 0.6, "christmas": 0.6, "holiday": 0.6, "fairy-tale": 0.5, "dramedy": 0.5, "lifestyle": 0.5}),
     _m("sad tearjerker tear-jerker emotional cry crying heartbreaking heartbreak tragic depressing melancholy bittersweet"
-       " moving touching", {
+       " moving touching sorrowful mournful grief grieving gloomy somber sombre poignant wistful lonely melancholic"
+       " weepy tearful", {
         "tragedy": 1, "tragic-love": 1, "melodrama": 0.9, "romantic-drama": 0.8, "family-drama": 0.7, "drama": 0.4,
         "psychological-drama": 0.4, "war": 0.4, "coming-of-age": 0.4}),
-    _m("dark gritty bleak grim moody brooding heavy disturbing twisted", {
+    _m("dark gritty bleak grim moody brooding heavy disturbing twisted nihilistic harrowing raw unflinching grimy seedy", {
         "neo-noir": 1, "film-noir": 0.9, "psychological-thriller": 0.8, "psychological-drama": 0.8, "dark-fantasy": 0.9,
         "crime": 0.4, "organized-crime": 0.7, "dystopia": 0.7, "post-apocalyptic-future": 0.6, "serial-killer": 0.7,
         "dark-comedy": 0.5, "anti-hero": 0.7, "tragedy": 0.5, "psychological-horror": 0.6, "revenge-thriller": 0.6,
         "seinen": 0.5}),
     _m("tense intense suspenseful suspense thrilling thriller gripping edge-of-seat edge-of-your-seat edge-of-the-seat"
-       " nail-biting adrenaline", {
+       " nail-biting adrenaline anxious nervous paranoid riveting heart-pounding pulse-pounding white-knuckle taut"
+       " nerve-wracking", {
         "thriller": 1, "suspense": 1, "psychological-thriller": 1, "political-thriller": 0.9, "spy-thriller": 0.9,
         "revenge-thriller": 0.9, "comedy-thriller": 0.6, "erotic-thriller": 0.6, "christmas-thriller": 0.7,
         "survival": 0.7, "home-invasion": 0.7, "heist": 0.6, "crime": 0.4, "stalker": 0.6}),
     _m("mind-bending mindbending trippy cerebral smart clever intelligent thought-provoking philosophical complex"
-       " twisty twist twists puzzle confusing", {
+       " twisty twist twists puzzle confusing psychedelic hallucinatory heady existential", {
         "psychological-thriller": 0.8, "science-fiction": 0.4, "time-travel": 0.9, "surreal": 1, "mystery": 0.4,
         "artificial-intelligence-a-i": 0.7, "cyberpunk": 0.6, "dystopia": 0.6, "neo-noir": 0.5, "cosmic-horror": 0.5,
         "alternate-history": 0.6, "psychological-drama": 0.4, "murder-mystery": 0.5}),
-    _m("weird strange quirky odd bizarre offbeat surreal absurd wacky", {
+    _m("weird strange quirky odd bizarre offbeat surreal absurd wacky eccentric peculiar kooky outlandish", {
         "surreal": 1, "absurd": 1, "cult": 0.8, "b-movie": 0.7, "dark-comedy": 0.6, "adult-animation": 0.5,
         "stop-motion": 0.5, "farce": 0.5}),
-    _m("mystery mysterious whodunit whodunnit detective sleuth investigation clues", {
+    _m("mystery mysterious whodunit whodunnit detective sleuth investigation clues enigmatic cryptic puzzling"
+       " sleuthing", {
         "mystery": 1, "murder-mystery": 1, "detective": 1, "amateur-detective": 1, "crime-investigation": 0.9,
         "police-procedural": 0.8, "true-crime": 0.6, "neo-noir": 0.6, "film-noir": 0.6, "paranormal-investigation": 0.6}),
-    _m("epic grand sweeping saga legendary massive", {
+    _m("epic grand sweeping saga legendary massive grandiose majestic monumental", {
         "epic": 1, "historical-epic": 1, "high-fantasy": 0.9, "space-opera": 0.9, "sword-and-sorcery": 0.7, "war": 0.6,
         "quest": 0.7, "mythology": 0.7, "peplum": 0.6, "wuxia": 0.6, "xianxia": 0.6}),
     _m("action action-packed explosive explosions fights fighting fight badass", {
-        "action": 1, "action-hero": 1, "one-man-army": 1, "martial-arts": 0.9, "kung-fu": 0.9, "combat": 0.9,
+        "action": 1, "action-hero": 1, "one-man-army": 1, "martial-arts": 0.9, "kung-fu": 0.8, "combat": 0.8,
         "superhero": 0.7, "spy": 0.6, "action-comedy": 0.8, "military": 0.6, "samurai": 0.7, "wuxia": 0.7,
         "vigilante": 0.7, "heist": 0.5, "mecha": 0.6, "tokusatsu": 0.6}),
-    _m("adventure adventurous journey exploration explore treasure", {
+    _m("adventure adventurous journey exploration explore treasure voyage expedition daring", {
         "adventure": 1, "quest": 1, "treasure-hunt": 1, "swashbuckler": 0.9, "road-trip": 0.8, "space-travel": 0.7,
         "isekai": 0.6, "survival": 0.5, "high-fantasy": 0.6}),
-    _m("romantic romance love lovey swoony steamy sexy passionate", {
+    _m("romantic romance love lovey swoony steamy sexy passionate flirty swoon smitten amorous lovers", {
         "romance": 1, "romcom": 0.9, "romantic-drama": 1, "romantic-fantasy": 0.9, "slow-burn-romance": 1,
         "friends-to-lovers": 1, "rivals-to-lovers": 1, "forbidden-love": 1, "tragic-love": 0.8, "teen-romance": 0.9,
         "gay-romance": 0.9, "dark-romance": 0.8, "marriage-of-convenience": 0.9, "interspecies-romance": 0.8,
         "erotic-thriller": 0.5, "shoujo": 0.6, "josei": 0.6}),
-    _m("slow-burn slow slowburn patient meditative atmospheric", {
+    _m("slow-burn slow slowburn patient atmospheric", {
         "slow-burn-romance": 0.9, "psychological-drama": 0.6, "iyashikei": 0.6, "neo-noir": 0.5, "neo-western": 0.6,
         "historical-drama": 0.5, "gothic": 0.5, "folk-horror": 0.5}),
     _m("space futuristic future sci-fi scifi spaceship aliens alien robots", {
@@ -114,15 +122,30 @@ _MOODS = [
     _m("crime criminal gangster mob mafia heist robbery underworld", {
         "crime": 1, "organized-crime": 1, "gangster": 1, "mafia": 1, "yakuza": 1, "heist": 1, "drug-crime": 0.9,
         "neo-noir": 0.7, "police-procedural": 0.6, "crime-investigation": 0.7, "true-crime": 0.6, "undercover": 0.8}),
-    _m("true-story real based-on-true-story factual real-life", {
+    _m("true-story real based-on-true-story factual real-life documentary documentaries docuseries", {
         "docudrama": 1, "true-crime": 0.9, "documentary": 0.9, "biographical-documentary": 1, "crime-documentary": 0.9,
         "history": 0.7, "music-documentary": 0.8, "science-documentary": 0.8}),
     _m("political politics conspiracy power", {
         "political-drama": 1, "political-thriller": 1, "political-satire": 0.9, "spy-thriller": 0.6, "journalism": 0.6,
         "legal-drama": 0.5}),
-    _m("inspiring inspirational motivational uplifting underdog triumphant hopeful", {
-        "sports-drama": 0.9, "sports": 0.7, "coming-of-age": 0.6, "slice-of-life": 0.4, "iyashikei": 0.4, "biographical-documentary": 0.6, "docudrama": 0.6,
-        "superhero": 0.4, "mountaineering": 0.7, "boxing": 0.7}),
+    _m("inspiring inspirational motivational uplifting underdog triumphant", {
+        "sports-drama": 0.8, "coming-of-age": 0.8, "docudrama": 0.8, "biographical-documentary": 0.7, "sports": 0.5,
+        "family-drama": 0.5, "mountaineering": 0.5, "boxing": 0.5, "slice-of-life": 0.4, "iyashikei": 0.4,
+        "superhero": 0.4}),
+    _m("hopeful heartening optimistic encouraging life-affirming", {
+        "coming-of-age": 0.8, "slice-of-life": 0.8, "dramedy": 0.7, "iyashikei": 0.6, "family-drama": 0.6, "romcom": 0.5,
+        "docudrama": 0.4, "sports-drama": 0.4}),
+    _m("meditative contemplative quiet reflective introspective thoughtful pensive", {
+        "slice-of-life": 0.8, "psychological-drama": 0.8, "iyashikei": 0.7, "family-drama": 0.5, "neo-western": 0.5,
+        "magic-realism": 0.4, "historical-drama": 0.4}),
+    _m("dreamy dreamlike ethereal hypnotic hazy", {
+        "magic-realism": 1, "surreal": 0.9, "romantic-fantasy": 0.7, "fairy-tale": 0.5, "psychological-drama": 0.4,
+        "slow-burn-romance": 0.4}),
+    _m("war wartime warfare battlefield", {
+        "war": 1, "military": 0.8, "combat": 0.6, "historical-epic": 0.6, "historical-drama": 0.5}),
+    _m("anime", {
+        "anime": 1, "shounen": 0.8, "seinen": 0.7, "shoujo": 0.7, "isekai": 0.6, "mecha": 0.6, "josei": 0.6,
+        "donghua": 0.5, "hand-drawn-animation": 0.4}),
     _m("nostalgic nostalgia retro classic old-school throwback 80s 90s", {
         "cult": 0.8, "cartoon": 0.6, "hand-drawn-animation": 0.6, "film-noir": 0.6, "silent-cinema": 0.7, "sitcom": 0.5,
         "b-movie": 0.6, "spaghetti-western": 0.6}),
@@ -161,7 +184,7 @@ _MOODS = [
         "swashbuckler": 1, "adventure": 0.4, "treasure-hunt": 0.9, "quest": 0.5, "high-fantasy": 0.3}),
     _m("cooking baking bake baker chef chefs food foodie culinary cook kitchen", {
         "cooking-competition": 1, "lifestyle": 0.7, "reality-competition": 0.6, "travelogue": 0.3}),
-    _m("whimsical fanciful storybook charming enchanting dreamy", {
+    _m("whimsical fanciful storybook charming enchanting", {
         "fairy-tale": 1, "magic": 0.8, "family": 0.6, "children": 0.5, "stop-motion": 0.5, "surreal": 0.5,
         "high-fantasy": 0.4}),
     _m("unsettling uneasy unnerving disquieting ominous", {
@@ -307,6 +330,11 @@ def split_vibes(text, chips=(), known=None, keep=frozenset()):
     return out[:MAX_VIBES]
 
 
+def _strongest(tags, n):
+    """The n heaviest tags of a mood, ties in lexicon order."""
+    return dict(sorted(tags.items(), key=lambda kv: -kv[1])[:n])
+
+
 def _merge(into, tags, scale=1.0):
     for t, w in tags.items():
         into[t] = max(into.get(t, 0.0), w * scale)
@@ -317,14 +345,17 @@ def resolve(vibe, vocab, keep=frozenset(), freq=None):
     `keep` the words never typo-corrected, `freq` {tag: titles carrying it}. The tags come back ordered by catalogue
     frequency (most titles first), then general before specific, then lexicon order: `summary` shows equal-weight tags
     in this order, so "scary" leads with `horror`, which many titles carry, not `haunting`, which few do."""
-    tags, keywords = {}, set()
+    tags, keywords, exact = {}, set(), set()  # exact: tags typed as such ("documentary"), always shown first
     ordered = sorted(vocab)  # tag order (and so the summary's tie-break) must not depend on the hash seed
     hyph = vibe.replace(" ", "-")
-    if hyph in vocab:
-        tags[hyph] = 1.0
-    elif hyph in LEXICON:
-        _merge(tags, LEXICON[hyph]["tags"])
-        keywords |= set(LEXICON[hyph]["keywords"])
+    if hyph in vocab or hyph in LEXICON:
+        if hyph in vocab:
+            tags[hyph] = 1.0
+            exact.add(hyph)
+        if hyph in LEXICON:  # a tag that is also a mood word ("romance", "mystery") gets the mood's tags too, as it
+            mood = LEXICON[hyph]["tags"]   # does inside a longer vibe; a genre tag only its strongest few (precision)
+            _merge(tags, _strongest(mood, GENRE_MOOD_CAP) if hyph in vocab else mood)
+            keywords |= set(LEXICON[hyph]["keywords"])
     else:
         words = [_correct(w, vocab, keep) for w in vibe.replace("-", " ").split() if w not in FILLER]
         # adjacent word pairs first, so "feel good", "true story" and "slow burn" resolve as phrases
@@ -342,9 +373,11 @@ def resolve(vibe, vocab, keep=frozenset(), freq=None):
             hit = False
             for cand in dict.fromkeys((w, *forms)):  # "zombies" -> zombie, "cities" -> city
                 if cand in vocab:
-                    tags[cand] = max(tags.get(cand, 0.0), 1.0); hit = True
+                    tags[cand] = max(tags.get(cand, 0.0), 1.0); hit = True; exact.add(cand)
                 if cand in LEXICON:
-                    _merge(tags, LEXICON[cand]["tags"]); keywords |= set(LEXICON[cand]["keywords"]); hit = True
+                    mood = LEXICON[cand]["tags"]
+                    _merge(tags, _strongest(mood, GENRE_MOOD_CAP) if cand in vocab else mood)
+                    keywords |= set(LEXICON[cand]["keywords"]); hit = True
             if not hit:
                 parts = {t: PART for t in ordered if len(s) > 2 and any(f in t.split("-") for f in forms)}
                 if parts:
@@ -360,7 +393,7 @@ def resolve(vibe, vocab, keep=frozenset(), freq=None):
                 tags[v] = max(tags.get(v, 0.0), w * FAMILY)
     freq = freq or {}
     pos = {t: i for i, t in enumerate(tags)}
-    tags = dict(sorted(tags.items(), key=lambda kv: (-freq.get(kv[0], 0), kv[0].count("-"), pos[kv[0]])))
+    tags = dict(sorted(tags.items(), key=lambda kv: (kv[0] not in exact, -freq.get(kv[0], 0), kv[0].count("-"), pos[kv[0]])))
     return {"text": vibe, "tags": tags, "keywords": sorted(keywords)}
 
 

@@ -10,6 +10,8 @@ For every term `vibes.resolve_all` runs with the catalogue vocabulary from that 
 (`vibes.summary`: the top 6 per vibe, strongest first) are compared with the labels:
   recall    = labelled tags shown / labelled tags         (did we find what a good answer needs?)
   precision = labelled tags shown / tags shown            (low is expected: labels list a few good tags, not all of them)
+  p@3, p@6  = labelled tags among each vibe's first 3 or 6 tags, divided by 3 or 6 (an empty slot counts as a miss), so
+              showing more tags is not penalised as such; only wrong tags in the first k are
 A term is "resolved" when every vibe in it maps to at least one tag; a vibe that only became keywords is "unresolved".
 """
 import argparse
@@ -31,14 +33,18 @@ def evaluate(path=DATA):
     rows = []
     for t in doc["terms"]:
         resolved = vibes.resolve_all(t["text"], [], vocab)
-        shown = [x for s in vibes.summary(resolved, [0] * len(resolved)) for x in s["tags"][:TOP]]
-        shown = list(dict.fromkeys(shown))
+        summ = vibes.summary(resolved, [0] * len(resolved))
+        top = lambda k: list(dict.fromkeys(x for s in summ for x in s["tags"][:k]))  # top k per vibe, the UI order
+        shown = top(TOP)
         hit = [x for x in t["expect"] if x in shown]
+        # P@k, the standard way: labelled tags among each vibe's first k, divided by k (an empty slot counts as a miss)
+        p_at = {k: _mean([sum(x in t["expect"] for x in s["tags"][:k]) / k for s in summ]) for k in (3, 6)}
         unresolved = [r["text"] for r in resolved if not r["tags"]]
         rows.append({"text": t["text"], "kind": t["kind"], "vibes": [r["text"] for r in resolved],
                      "resolved": bool(resolved) and not unresolved, "unresolved_vibes": unresolved,
                      "shown": shown, "expect": t["expect"], "hit": hit,
-                     "recall": len(hit) / len(t["expect"]), "precision": len(hit) / len(shown) if shown else 0.0})
+                     "recall": len(hit) / len(t["expect"]), "precision": len(hit) / len(shown) if shown else 0.0,
+                     "p_at_3": p_at[3], "p_at_6": p_at[6]})
     return rows, _overall(rows)
 
 
@@ -50,6 +56,7 @@ def _overall(rows):
     def block(rs):
         return {"terms": len(rs), "resolved": sum(r["resolved"] for r in rs),
                 "recall": _mean([r["recall"] for r in rs]), "precision": _mean([r["precision"] for r in rs]),
+                "p_at_3": _mean([r["p_at_3"] for r in rs]), "p_at_6": _mean([r["p_at_6"] for r in rs]),
                 "zero_recall": sum(r["recall"] == 0 for r in rs)}
     return {"all": block(rows), "by_kind": {k: block([r for r in rows if r["kind"] == k]) for k in dict.fromkeys(r["kind"] for r in rows)}}
 
@@ -70,7 +77,7 @@ def main():
         print()
         for k, b in {"ALL": overall["all"], **{k: v for k, v in overall["by_kind"].items()}}.items():
             print(f"{k:7} terms={b['terms']:2} resolved={b['resolved']:2}/{b['terms']:<2} recall={b['recall']:.3f} "
-                  f"precision={b['precision']:.3f} zero-recall={b['zero_recall']}")
+                  f"precision={b['precision']:.3f} p@3={b['p_at_3']:.3f} p@6={b['p_at_6']:.3f} zero-recall={b['zero_recall']}")
         unres = [r["text"] for r in rows if not r["resolved"]]
         print("\nresolve to nothing (some vibe has no tag):", ", ".join(unres) or "none")
     if a.min_recall is not None and overall["all"]["recall"] < a.min_recall:
