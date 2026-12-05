@@ -14,6 +14,56 @@ fantasy at 0.71); it costs 5 to 10 s to start and 1.6 to 3 GB of memory; and the
 unresolved terms are typos that `difflib` fixes in the stdlib, and most of the others are words a human adds to the lexicon in a
 minute.
 
+## Update: typo tolerance and lexicon gaps (vibes.py only)
+
+**Headline: QA's held-out set, 18 terms** (20 minus the 2 disclosed to DS in a fix brief; QA scores it, DS never sees
+the terms; PYTHONHASHSEED=0, and results no longer depend on the seed): recall **0.519 -> 0.574** (+0.055), precision
+0.508 -> 0.541, resolved 16 -> 17 of 18, zero-recall terms 1 -> 1. The set is small: one term moves recall by about 0.05.
+QA is rebuilding it with 50+ new terms after this PR, and from now on sends DS scores and failure classes only.
+
+Other cuts of the same set, for reference:
+
+| held-out set | recall before | recall after | precision after |
+|---|---|---|---|
+| **18 terms (headline)** | 0.519 | **0.574** | 0.541 |
+| all 20 terms, including the 2 disclosed | 0.467 | 0.554 | 0.512 |
+| 16 terms: also without 2 whose wording overlaps lexicon or tag names | 0.547 | 0.609 | n/a |
+
+The first, difflib version of the typo pass scored 0.517 on all 20. Not moved on held-out: plurals and words outside any
+dictionary. The dev-set gain below is much
+larger because most of it comes from lexicon entries written for the dev terms themselves: lexicon growth, not
+generalisation.
+
+Dev set (secondary):
+
+| group | terms | resolved | recall before | recall after | precision before | precision after |
+|---|---|---|---|---|---|---|
+| all | 42 | 30 -> **42** | 0.522 | **0.781** | 0.406 | 0.531 |
+| mood | 10 | 10 -> 10 | 0.658 | 0.708 | 0.550 | 0.583 |
+| phrase | 6 | 4 -> 6 | 0.569 | 0.792 | 0.500 | 0.611 |
+| multi | 6 | 6 -> 6 | 0.750 | 0.792 | 0.311 | 0.325 |
+| plural | 3 | 3 -> 3 | 0.778 | 0.778 | 0.722 | 0.722 |
+| typo | 3 | 0 -> 3 | 0.000 | 0.778 | 0.000 | 0.333 |
+| oov | 14 | 7 -> 14 | 0.364 | 0.825 | 0.323 | 0.550 |
+
+What changed: (1) a word one typo from a lexicon or tag word is read as that word: Damerau-Levenshtein distance 1, same
+first letter, an adjacent swap from 5 letters ("scray" -> scary), an added, dropped or changed letter only when the longer
+word has 6+ ("horor" -> horror, "dramma" -> drama); words already understood are never changed, so "scarf", "silence",
+"funy" and "xyzzy" stay. A first version used `difflib` ratio >= 0.84; QA showed it missed common typos of short words
+("scray", "horrer", "comdey" score 0.80 to 0.83) and corrected real words ("silence" -> science). On a random 20,000 words
+of 5 to 10 letters from the system dictionary, the distance-1 rule changes 76 (0.4%) vs 138 (0.7%) for difflib; most are
+rare words ("beking" -> baking), a few are real misreads ("banner" -> banter, "stone" -> stoner, "slinging" -> singing); (2) "but" splits
+vibes like "and"; (3) moods for pirates, cooking/baking, whimsical, unsettling, witty banter, cutthroat, revenge, friendship,
+campy and "romantic comedy", plus "edge of your seat", "binge worthy" and "uplifting" (now inspiring, not cozy); (4) tags
+that tie in weight keep the lexicon's order in the summary, so "scary" shows `horror` first, not `haunting`; (5) family
+and tag-part lookups walk the vocabulary in sorted order. Before, they walked a set, so with the new tie-break the tags shown
+(and recall: 0.773 or 0.781) depended on Python's hash seed; that is why QA and the team saw different numbers. A test now
+runs the evaluation under six hash seeds and requires identical output.
+
+**These numbers are optimistic.** The new entries were written while looking at this set's failures, so this set no longer
+measures generalisation. QA's held-out set (20 terms, scored by QA) is the honest number (above). Still missing: "romantik comedie" reads "comedie" as "comedic" (both comedy), so the two words are not joined into
+the "romantic comedy" phrase.
+
 ## Method
 
 `tests/data/vibe_eval.json`: 42 hand-written terms with the Trakt tags a good answer should include (generic labels, no

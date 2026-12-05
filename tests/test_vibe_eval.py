@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from support import clean_env  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-RECALL_FLOOR = 0.50  # baseline when the set was written: 0.522 over 42 terms. Raise it when vibes.py improves.
+RECALL_FLOOR = 0.75  # 0.522 when the set was written; 0.781 after typo tolerance and lexicon gaps (dev set, optimistic: QA's held-out set is the headline). Raise it as vibes.py improves.
 DATA = json.loads((ROOT / "tests" / "data" / "vibe_eval.json").read_text())
 
 
@@ -45,6 +45,12 @@ class VibeEvalTest(unittest.TestCase):
                              capture_output=True, text=True, env=clean_env(), timeout=60)
         self.assertEqual(bad.returncode, 1)
 
+
+    def test_results_do_not_depend_on_the_hash_seed(self):
+        # tags are iterated from a set; the summary's tie-break once followed that order, so scores moved between runs
+        outs = {subprocess.run([sys.executable, "-B", str(ROOT / "bin" / "vibe-eval"), "--json"], capture_output=True,
+                               text=True, env=clean_env(PYTHONHASHSEED=str(seed)), timeout=60).stdout for seed in range(6)}
+        self.assertEqual(len(outs), 1)
 
 if __name__ == "__main__":
     unittest.main()
