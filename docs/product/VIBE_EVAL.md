@@ -33,8 +33,10 @@ Short noun-plus-noun subject phrases often resolved to nothing when neither noun
 hand-written subject entries (sharks, animals and pets, racing and cars, cowboys, small town, con artists, ninjas,
 royalty, the sea and islands, jail and prison breaks, weddings, cops, casinos); "story", "stories", "tale", "about" are
 filler; tag parts too generic to match alone ("post", "one", "man", "making", "eve", "based") are ignored. The dev set has
-no subject-phrase terms, so it is unchanged (recall 0.791, P@3 0.690, P@6 0.441). Held-out v2: QA scores; the gate is
-recall up and P@3, P@6 not down.
+no subject-phrase terms, so it is unchanged (recall 0.791, P@3 0.690, P@6 0.441). **Held-out v2 (QA): recall 0.566 ->
+0.570 (one more term resolved), P@3 0.509 flat, P@6 0.339 -> 0.342; precision over tags shown 0.521 -> 0.514.** The gain
+is within one term, so most subject entries are not exercised by the held-out set. The small dip in shown-precision is not
+yet traced (either the filler words or the generic tag parts).
 
 ## Update: lexicon mood repair
 
