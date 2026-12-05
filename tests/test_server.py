@@ -186,7 +186,8 @@ class ServerTest(unittest.TestCase):
         for k in ("rows", "profile", "hidden", "chips", "profile_url", "metrics"):
             self.assertIn(k, body)
         self.assertEqual(body["metrics"]["leaks_dropped"], 0)
-        self.assertTrue(body["rows"] and body["rows"][0]["id"] == "top")
+        self.assertTrue(body["rows"] and {"top", "vibe"} <= {r["id"] for r in body["rows"]})
+        self.assertEqual(body["rows"][0]["id"], "vibe")  # a live vibe goes first
         for k in ("id", "title", "year", "poster", "fanart", "logo", "tags", "rating", "votes", "overview", "url", "score", "why", "feedback"):
             self.assertIn(k, body["rows"][0]["items"][0])
         self.assertTrue(any(r["id"] == "vibe" for r in body["rows"]))

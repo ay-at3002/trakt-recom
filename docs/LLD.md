@@ -193,11 +193,11 @@ affinity01 = (mean over item tags of score_aff[tag] + 1) / 2            (0.5 whe
 bayes      = (votes * rating + 300 * 6.8) / (votes + 300)
 quality    = clamp((bayes - 5) / 5, 0, 1)
 source     = 0.5 * in_recs + 0.5 * has_related
-vibe       = mean of [chip match share, keyword overlap]               (only when a vibe is set)
+vibe       = mean over vibes of the best match of the title (section 4.3a)   (only when a vibe is set)
 feedback   = (tanh(2 * sum(signal_i * decay_i * Jaccard(tags, tags_i))) + 1) / 2   (only when feedback exists)
 score      = (0.25 affinity01 + 0.40 quality + 0.15 source + 0.25 vibe + 0.20 feedback) / sum(active weights)
 ```
-   `item["score"]` is `round(score * 100)`. Vibe chips are lower-cased; keywords are words of 3 or more letters outside a small stop list.
+   `item["score"]` is `round(score * 100)`. The vibe term is described in section 4.3a.
 7. **Breakdown.** `item["breakdown"]` holds integer percentage shares of five weighted terms, summed to exactly 100 by largest
    remainder (all zero if the terms sum to zero), plus a `labels` object with one plain-language line per term. The terms are
    `consensus = 0.40 quality`, `taste = 0.25 affinity01`, `source = 0.15 source`, `vibe = 0.25 vibe` (0 when no vibe is set) and
@@ -206,10 +206,11 @@ score      = (0.25 affinity01 + 0.40 quality + 0.15 source + 0.25 vibe + 0.20 fe
    are therefore the share of the score's reasons, and the code comment that calls them "the very terms summed into `total`" is
    inexact for feedback.
 8. **Reasons** (`why`, in order): "Fits your taste for <top 2 positive tags>", "Close to <title>, which you liked" (feedback Jaccard
-   >= 0.25 and a positive signal), "Similar to <seed> (you rated it N)", "Trakt recommends it for you", "Vibe match N%", then
+   >= 0.25 and a positive signal), "Similar to <seed> (you rated it N)", "Trakt recommends it for you", "Vibe match N%" (one vibe) or "Fits your vibe: a, b" (several vibes; the ones the title fits), then
    "In theaters now" or "Among the most anticipated"; "On your Trakt watchlist" is inserted first.
 9. **Rows.** `row(id, title, subtitle, strategy, candidates, n)` takes the first `n` candidates not already `used`, requires at least
-   4 (except `top`), and marks them used, so no title appears twice. Order: top (12), vibe, watchlist, because x2 (seeds that carry a
+   4 (except `top`), and marks them used, so no title appears twice. The vibe row is the candidates that fit at least one vibe, those
+   fitting more vibes first, then by vibe score, then by score (section 4.3a). Order on screen: vibe (only when a vibe is live), top (12), watchlist, because x2 (seeds that carry a
    rating), genre x3 (strongest absolute-affinity genres above 0.15 that you have seen), actor x3 (from prefetched credits, passing
    the gate), subgenre x2, trending, most anticipated, in theaters (movies only), hidden gems (rating >= 7.5, votes < 2000,
    affinity01 >= 0.55). Rows hold 20 items except top.
@@ -225,6 +226,44 @@ score      = (0.25 affinity01 + 0.40 quality + 0.15 source + 0.25 vibe + 0.20 fe
     any shown item), novelty (mean `1 - min(log10(votes+1)/5, 1)`), and feedback counts per action.
 13. The response also has `profile_url`, `profile` (`loved` top 8, `disliked` bottom 3, `watched`, `rated`), `chips` (24 most common
     tags in the scored pool) and `hidden` (feedback hides, newest first).
+
+### 4.3a Vibe understanding (`vibes.py`)
+
+Constants: `FIT = 0.5` (a title fits a vibe at this weight or more), `KEYWORD_HIT = 0.5`, `FAMILY = 0.9`, `PART = 0.7`, `MAX_VIBES = 6`.
+
+1. **Split.** `split_vibes(text, chips, known)` lower-cases the text, first joins spans that spell a known tag containing "and"
+   ("sword and sorcery" -> `sword-and-sorcery`; `known` defaults to the lexicon's tags, `resolve_all` passes the vocabulary), splits
+   it on `,` `;` `/` `+` `|` and the standalone word "and". When the text contains none of those separators it is segmented
+   instead (`_segment`): scanning left to right, the longest run of up to 4 words that is an exact tag (`known`) or a lexicon
+   phrase becomes one unit ("feel good", "dark comedy", "mind bending"), else a single word that resolves (tag, lexicon,
+   singular form or tag part) becomes a unit; filler is dropped and the remaining words form ONE keyword vibe placed last.
+   Text with explicit separators is not re-segmented. Then the chips are appended; empty parts and duplicates are dropped and the list is cut to 6 (text first, so chips are dropped first).
+2. **Vocabulary.** `resolve_all(text, chips, vocab)` uses the tags present in the candidate pool plus every tag named in the lexicon,
+   so a known tag resolves even when no candidate carries it (the summary then reports 0 matches).
+3. **Resolve** one vibe into `{text, tags: {tag: weight}, keywords}`, first match wins:
+   1. the vibe with spaces turned to hyphens is a tag ("dark comedy"): that tag at weight 1;
+   2. the hyphenated vibe is in `LEXICON` (a mood word such as "scary" or "feel-good"): the mood's tag weights and keywords;
+   3. otherwise word by word (stop words dropped): an adjacent pair that is a tag or a mood ("feel good", "true story") is taken as a
+      phrase; a single word is tried as is and in every singular reading (`_singulars`: "-ies" gives both "-y" and "-ie") against tags (weight 1) and the lexicon; if neither
+      matches, tags that contain it as one hyphen part get `PART` ("robot" -> `giant-robot`); if still nothing, a word of 3 or more
+      letters becomes a keyword.
+4. **Family expansion.** A resolved tag with weight >= 0.8 and no hyphen adds every catalogue tag that contains it as a part
+   (`horror` -> `folk-horror`, `body-horror`) at `weight * FAMILY`. Weaker tags do not spread, so "sad" (`drama` 0.4) does not pull
+   in every `*-drama`. Lexicon rule: a broad genre (drama, comedy, crime, ...) sits below `FIT` unless it is the mood itself
+   (`tests/test_vibes.py` keeps every mood under about 40% of a realistic pool).
+5. **Score.** `score(item_tags, text_words, resolved)` = mean over vibes of the best weight among the title's tags; if that best is
+   below `KEYWORD_HIT` and any keyword of the vibe is among the words of the title, tagline and overview (`words()` singularises),
+   the best becomes `KEYWORD_HIT` (`words()` returns every singular reading, so "zombies" yields `zombie`). `None` when there are no vibes.
+   Only *live* vibes (at least one candidate fits, score >= `FIT`) enter the mean and the weight denominator, so "xyzzy" changes no score. The engine also records, per title, which vibes it fits
+   (per-vibe score >= `FIT`).
+6. **Row rule.** The vibe row holds only titles that fit at least one vibe, ordered by number of vibes fitted, then vibe score, then
+   score; it follows the usual row rule (not already used by an earlier row, at least 4). With no fitting title there is no row,
+   not a padded one. The vibe row is built before the top picks (so they cannot drain it) and is also shown first, so the hero is
+   the best vibe match; with no live vibe the order is unchanged (top picks first). A vibe is *live* when at least one candidate
+   fits it (per-vibe score >= `FIT`, the same threshold as `matches`); only live vibes weigh on the score.
+7. **API field.** `vibes.summary(resolved, matches)` gives `vibe: [{text, tags, keywords, matches}]` in vibe order: `tags` are the
+   six strongest (unhyphenated before hyphenated at equal weight, then alphabetical), `keywords` the first four, `matches` the
+   number of unseen scored titles that fit that vibe. The list is `[]` when no vibe is set.
 
 ### 4.4 `evaluate(kind)` (cached per activity signature, one computation per kind at a time)
 

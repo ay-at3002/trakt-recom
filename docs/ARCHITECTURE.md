@@ -33,7 +33,7 @@ Frozen. Anything not listed needs a new entry here before it is built.
 | S1 | Trakt OAuth PKCE login (no client secret), token refresh under a lock, tokens kept in `tokens.json` (0600) | built |
 | S2 | Shows / movies toggle | built |
 | S3 | Time-decayed taste profile over tags (genres + subgenres), rating-signal centred, shrinkage prior | built |
-| S4 | Vibe input: free text plus tag chips | built |
+| S4 | Vibe input: comma-separated free text (up to 6 vibes with the chips), resolved to weighted tags through a mood lexicon (`vibes.py`); the response explains how each vibe was read | built |
 | S5 | Taste memory control (half-life: 1 month to lifetime) | built |
 | S6 | Feedback: like / not for me / already seen, undo, hidden list with restore | built |
 | S7 | Feedback enters scoring (tag affinity and direct title similarity) | built |
@@ -229,7 +229,7 @@ and the best consensus/personal blend put 0.6 to 0.9 of its weight on consensus.
 - quality: Bayesian average `(v*R + 300*6.8) / (v + 300)` of the community rating, mapped from 5..10 to 0..1, so a low-vote title shrinks toward the prior instead of toward zero
 - affinity profile used for scoring: the absolute profile, or the residual profile when the holdout gate selects it (at first review: shows residual, movies absolute; the current choice depends on live data and is not re-verified here)
 - source: 0.5 if Trakt recommends it, 0.5 if related to one of your seeds
-- vibe: chip match share and keyword overlap with title, tagline, overview and tags
+- vibe: mean over your vibes of the title's best match (mood lexicon, exact tag, family, keyword fallback); see LLD section 4.3a
 - feedback: `tanh(2 * sum(signed weight * Jaccard(tags)))` over titles you reacted to, mapped to [0, 1]
 
 The per-item `breakdown` converts five weighted terms into integer percentage shares that sum to exactly 100 (largest remainder);
@@ -330,6 +330,7 @@ The ETag is computed on the uncompressed bytes.
   metrics:{leaks_dropped,feedback_error,pool_size,rows,titles_shown,diversity,coverage,novelty,feedback:{like,dislike,seen}},
   profile:{loved:[{tag,affinity}],disliked:[{tag,affinity}],watched,rated},
   chips:[string],            # the 24 most common tags in the scored pool
+  vibe:[{text,tags,keywords,matches}],   # how each vibe was read; [] when no vibe is set
   hidden:[{id,title,action}] }   # feedback hides, newest first
 Item = {id,title,year,poster,fanart,logo,tags,rating,votes,overview,runtime,url,score,why:[string],
         breakdown:{consensus,taste,source,vibe,feedback,labels:{...}},feedback}
