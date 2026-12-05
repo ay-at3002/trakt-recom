@@ -473,6 +473,25 @@ class BinScriptsTest(unittest.TestCase):
         self.write_pid(ours)
         self.assertIn(f"running pid {ours}", self.run_recom("status").stdout)
 
+    def test_a_repo_path_containing_a_space_is_found_by_status_and_stop(self):
+        spaced = Path(self.tmp.name) / "with space" / "repo"
+        (spaced / "bin").mkdir(parents=True)
+        shutil.copy(ROOT / "bin" / "recom", spaced / "bin" / "recom")
+        (spaced / "VERSION").write_text("0.0.1\n")
+        script = spaced.resolve() / "server.py"
+        pid = self.spawn_cmdline(f'{sys.executable} -B -c "import time; time.sleep(60)" "{script}"')
+        (spaced / ".run").mkdir()
+        (spaced / ".run" / "recom.pid").write_text(f"{pid}\n")
+        run = lambda cmd: subprocess.run(["sh", str(spaced / "bin" / "recom"), cmd], capture_output=True, text=True, env=clean_env())
+        self.assertIn(f"running pid {pid}", run("status").stdout)
+        self.assertIn("stopped", run("stop").stdout)
+        self.assertFalse(self.pid_alive(pid))
+        # a look-alike in the same spaced path is still refused
+        other = self.spawn_cmdline(f'sh -c "sleep 60" sh "{script}"')
+        (spaced / ".run" / "recom.pid").write_text(f"{other}\n")
+        self.assertIn("not Recom's server", run("stop").stderr)
+        self.assertTrue(self.pid_alive(other))
+
     def test_stop_terminates_our_server_and_waits_for_it(self):
         ours = self.spawn(ours=True)
         self.write_pid(ours)
