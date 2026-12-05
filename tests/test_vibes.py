@@ -340,6 +340,8 @@ class SubjectPhraseTest(unittest.TestCase):
     def test_story_words_are_filler_and_generic_tag_parts_do_not_match_alone(self):
         self.assertEqual(vibes.split_vibes("cowboy stories"), ["cowboy"])
         self.assertEqual(vibes.split_vibes("a true story"), ["true story"])  # the phrase still wins
+        self.assertEqual(vibes.split_vibes("based on a true story"), ["true story"])  # no dead "based" vibe
+        self.assertEqual(vibes.split_vibes("based on true story"), ["based on true story"])  # the alias phrase wins
         self.assertNotIn("post-apocalyptic-future", {t for g in self.tags("post office") for t in g})
 
 
