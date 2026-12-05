@@ -15,6 +15,8 @@ Check out the PR head in a throwaway worktree (`git worktree add --detach <dir> 
 - [ ] No secret-named file in the diff (`.env*`, `tokens*.json`, `feedback.json*`, `cache/`, `.run/`, `*.pem`, `*.bak`, `*.tmp`), no client ID,
       token or key in the diff (`gh pr diff <n> | grep -nE 'client|token|secret|sk-|ghp_'`).
 - [ ] Commit messages are conventional and carry no `Co-Authored-By` or "Generated with" line (`git log origin/main..HEAD --format=%B`).
+- [ ] **FAIL if present:** the PR body or any commit message carries a `Generated with` footer or a `Co-Authored-By` line (owner's standing rule, commits
+      and PR bodies alike): `gh pr view <n> --json body --jq .body | grep -iE 'generated with|co-authored'` must print nothing.
 - [ ] README is in step with the change (the hook only warns). Behaviour changed, README unchanged: note it.
 - [ ] The PR body says what changed and what was tested; the claims in it match the diff.
 - [ ] Stale references: line numbers, backlog IDs (`R-nn`), decision IDs (`D-nn`) and file paths named in docs still exist on current main.
