@@ -372,6 +372,9 @@ class FormatSituationTest(unittest.TestCase):
             self.assertIn(tag, got[0], text)
 
     def test_situations_do_not_drag_in_unrelated_families(self):
+        late = vibes.summary(vibes.resolve_all("late night", [], vibes.KNOWN_TAGS | {"talk-show"}), [0])[0]["tags"]
+        self.assertIn("talk-show", late)  # late-night TV, not only dark and edgy
+        self.assertIn("stand-up-comedy", late)
         vocab = vibes.KNOWN_TAGS | {"crime-documentary", "family-drama", "documentary", "family"}
         self.assertNotIn("crime-documentary", vibes.resolve_all("wildlife", [], vocab)[0]["tags"])
         self.assertNotIn("family-drama", vibes.resolve_all("family movie night", [], vocab)[0]["tags"])

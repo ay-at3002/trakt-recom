@@ -215,7 +215,9 @@ _MOODS = [
     # situations: when or with whom someone watches -> what usually fits (judgement calls, reviewed by QA)
     _m("date-night datenight", {"romcom": 1, "romantic-drama": 0.7, "thriller": 0.4}),
     _m("rainy-day rainy rainy-days", {"slice-of-life": 0.8, "iyashikei": 0.6, "murder-mystery": 0.5, "mystery": 0.4}),
-    _m("late-night latenight midnight", {"psychological-thriller": 0.6, "horror": 0.6, "cult": 0.5, "adult-animation": 0.4}),
+    _m("late-night latenight midnight", {  # dark and edgy, and also late-night TV
+        "psychological-thriller": 0.6, "horror": 0.6, "talk-show": 0.5, "cult": 0.5, "adult-animation": 0.4,
+        "stand-up-comedy": 0.4}),
     _m("sunday lazy-sunday sunday-afternoon weekend lazy", {
         "slice-of-life": 0.7, "sitcom": 0.6, "romcom": 0.5, "family": 0.5}),
     _m("sleepover sleepovers slumber-party", {"teen-comedy": 0.9, "teen-horror": 0.8, "romcom": 0.5}),
