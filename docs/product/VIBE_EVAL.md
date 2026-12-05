@@ -35,8 +35,12 @@ night, rainy day, late night, lazy sunday and weekend, sleepover, family movie n
 background and bedtime, halloween night, summer, short episodes). Situations are judgement calls; weights keep broad
 genres below FIT, and strong tags that would pull in unrelated families are kept below the spread threshold (wildlife
 does not bring in `crime-documentary`, family movie night not `family-drama`). Known gap: "miniseries" and "limited
-series" have no tag. Dev set has no such terms (unchanged). Gate: held-out recall up, out-of-dictionary recall up, P@3
-and P@6 not down, and QA's blind review of the 20 entries at most 5% wrong (at most 1).
+series" have no tag. Dev set has no such terms (unchanged).
+
+**QA, main -> ddc7112.** Held-out v2: recall 0.570 -> 0.575, out-of-dictionary 0.50 -> 0.52, P@3 0.509 -> 0.515, P@6
+0.342 -> 0.345 (÷k). QA's private format/situation/subject set: recall 0.510 -> 0.557 (situations 0.46 -> 0.61, formats
+0.61 -> 0.63), P@3 0.517 -> 0.583, P@6 0.342 -> 0.379; no term worse anywhere. Blind review of the 20 entries: 19 ok, 0
+wrong, 1 borderline ("late night" reads as thriller and horror; the literal talk-show meaning is not covered).
 
 ## Update: subject phrases (QA class b)
 
