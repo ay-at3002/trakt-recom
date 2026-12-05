@@ -27,6 +27,21 @@ Two limits of `bin/vibe-eval` (the dev set): it does not pass `text_words`, so t
 is covered only by unit tests (one of them engine-level); and it orders equal-weight tags by `tag_counts` from Trakt's
 public lists, while the app orders them by the counts of its own candidate pool, so the tags the app shows can differ.
 
+## Update: formats and situations (proposal 03, QA class c)
+
+20 hand-written lexicon entries (code, no data file, no loader; approved by the COO in that form): 7 formats (standup,
+sketch, nature and wildlife documentaries, travel, concerts, cartoons for adults, dating shows) and 13 situations (date
+night, rainy day, late night, lazy sunday and weekend, sleepover, family movie night, girls night, comfort watch,
+background and bedtime, halloween night, summer, short episodes). Situations are judgement calls; weights keep broad
+genres below FIT, and strong tags that would pull in unrelated families are kept below the spread threshold (wildlife
+does not bring in `crime-documentary`, family movie night not `family-drama`). Known gap: "miniseries" and "limited
+series" have no tag. Dev set has no such terms (unchanged).
+
+**QA, main -> ddc7112.** Held-out v2: recall 0.570 -> 0.575, out-of-dictionary 0.50 -> 0.52, P@3 0.509 -> 0.515, P@6
+0.342 -> 0.345 (÷k). QA's private format/situation/subject set: recall 0.510 -> 0.557 (situations 0.46 -> 0.61, formats
+0.61 -> 0.63), P@3 0.517 -> 0.583, P@6 0.342 -> 0.379; no term worse anywhere. Blind review of the 20 entries: 19 ok, 0
+wrong, 1 borderline ("late night" reads as thriller and horror; the literal talk-show meaning is not covered).
+
 ## Update: subject phrases (QA class b)
 
 Short noun-plus-noun subject phrases often resolved to nothing when neither noun was a mood or tag word. Added 13

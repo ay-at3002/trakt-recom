@@ -202,6 +202,33 @@ _MOODS = [
     _m("cop cops police policeman policemen", {
         "police-procedural": 1, "buddy-cop": 0.9, "crime-investigation": 0.8, "undercover": 0.5}),
     _m("casino casinos gambling gambler poker", {"heist": 0.7, "organized-crime": 0.5}),
+    # formats: a kind of programme -> its tag
+    _m("standup stand-up standup-comedy comedy-special comedy-specials", {"stand-up-comedy": 1, "sketch-comedy": 0.6}),
+    _m("sketch sketches sketch-show", {"sketch-comedy": 1, "parody": 0.6}),
+    _m("nature wildlife nature-documentary nature-documentaries", {
+        "science-documentary": 1, "documentary": 0.7, "travelogue": 0.5}),  # 0.7: below the family spread
+    _m("travel travel-show travelling traveling", {"travelogue": 1, "lifestyle": 0.6, "road-trip": 0.4}),
+    _m("concert concerts live-music gig", {"concert-film": 1, "music-documentary": 0.8, "music": 0.5}),
+    _m("adult-cartoon adult-cartoons cartoons-for-adults adult-animated", {
+        "adult-animation": 1, "adult-humor": 0.6, "dark-comedy": 0.5}),
+    _m("dating-show dating-shows dating", {"reality": 1, "reality-competition": 0.8, "romcom": 0.4}),
+    # situations: when or with whom someone watches -> what usually fits (judgement calls, reviewed by QA)
+    _m("date-night datenight", {"romcom": 1, "romantic-drama": 0.7, "thriller": 0.4}),
+    _m("rainy-day rainy rainy-days", {"slice-of-life": 0.8, "iyashikei": 0.6, "murder-mystery": 0.5, "mystery": 0.4}),
+    _m("late-night latenight midnight", {"psychological-thriller": 0.6, "horror": 0.6, "cult": 0.5, "adult-animation": 0.4}),
+    _m("sunday lazy-sunday sunday-afternoon weekend lazy", {
+        "slice-of-life": 0.7, "sitcom": 0.6, "romcom": 0.5, "family": 0.5}),
+    _m("sleepover sleepovers slumber-party", {"teen-comedy": 0.9, "teen-horror": 0.8, "romcom": 0.5}),
+    _m("family-night family-movie-night movie-night", {
+        "children": 1, "computer-animation": 0.8, "family": 0.7, "adventure": 0.4}),  # family < 0.8: no family-drama
+    _m("girls-night girls-night-in", {"romcom": 1, "romantic-drama": 0.6, "teen-comedy": 0.4}),
+    _m("comfort-watch comfort-show rewatch rewatchable", {
+        "sitcom": 1, "slice-of-life": 0.8, "romcom": 0.6, "iyashikei": 0.5}),
+    _m("background background-tv fall-asleep falling-asleep bedtime", {
+        "sitcom": 0.8, "slice-of-life": 0.7, "iyashikei": 0.6, "travelogue": 0.5}),
+    _m("halloween-night spooky-season", {"halloween": 1, "horror": 0.6, "horror-comedy": 0.6, "teen-horror": 0.5}),
+    _m("summer summertime summery", {"coming-of-age": 0.7, "teen-comedy": 0.6, "road-trip": 0.6, "romcom": 0.5}),
+    _m("short-episodes bite-sized quick-watch", {"sitcom": 0.8, "sketch-comedy": 0.6, "stand-up-comedy": 0.5}),
     _m("romantic-comedy romantic-comedies rom-com rom-coms romcoms", {
         "romcom": 1, "romance": 0.7, "friends-to-lovers": 0.7, "rivals-to-lovers": 0.7, "workplace-romance": 0.7,
         "screwball-comedy": 0.6, "comedy": 0.4}),

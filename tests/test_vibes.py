@@ -354,6 +354,29 @@ class SubjectPhraseTest(unittest.TestCase):
         self.assertNotIn("post-apocalyptic-future", {t for g in self.tags("post office") for t in g})
 
 
+class FormatSituationTest(unittest.TestCase):
+    def tags(self, text):
+        return [vibes.summary([r], [0])[0]["tags"] for r in vibes.resolve_all(text, [], vibes.KNOWN_TAGS)]
+
+    def test_formats_and_situations_resolve_to_one_vibe_with_their_tags(self):
+        cases = {"standup": "stand-up-comedy", "sketch show": "sketch-comedy", "nature documentary": "science-documentary",
+                 "travel show": "travelogue", "concert": "concert-film", "cartoons for adults": "adult-animation",
+                 "dating show": "reality", "date night": "romcom", "something for a rainy day": "slice-of-life",
+                 "late night": "psychological-thriller", "lazy sunday": "slice-of-life", "sleepover": "teen-comedy",
+                 "family movie night": "children", "girls night in": "romcom", "comfort watch": "sitcom",
+                 "something to fall asleep to": "sitcom", "halloween night": "halloween", "summer": "coming-of-age",
+                 "short episodes": "sitcom"}
+        for text, tag in cases.items():
+            got = self.tags(text)
+            self.assertEqual(len(got), 1, (text, got))
+            self.assertIn(tag, got[0], text)
+
+    def test_situations_do_not_drag_in_unrelated_families(self):
+        vocab = vibes.KNOWN_TAGS | {"crime-documentary", "family-drama", "documentary", "family"}
+        self.assertNotIn("crime-documentary", vibes.resolve_all("wildlife", [], vocab)[0]["tags"])
+        self.assertNotIn("family-drama", vibes.resolve_all("family movie night", [], vocab)[0]["tags"])
+
+
 class SummaryTest(unittest.TestCase):
     def test_shape_and_order(self):
         r = vibes.resolve_all("scary, xyzzy", [], VOCAB)
