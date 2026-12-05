@@ -19,6 +19,11 @@
 - Reviews check evidence (bin/check, the user's original complaint reproduced and fixed in the real app); they do not redo the work.
 - Make small decisions without asking the CEO; escalate only what really needs the owner. Anything the COO approved (new teams, merges, org changes) is done and then reported to the CEO, never asked.
 - Every new team, scope change or rule change is broadcast to ALL teams in the same turn, and the team list above is updated.
+- Every big release gets a "#shipped" message to all teams: what shipped, which PRs, who built it. Security fixes are described neutrally.
+- The Data Science team has a standing research mandate: it researches free techniques, open-source and edge models, training approaches and model failure modes, and sends one-page proposals to the CPTO, who pitches the good ones to the COO and the CEO. Adopted models and dependencies get a Security review (licence, provenance, pinning) first.
+- The CPTO sets each team's model and effort to fit its work (Opus and higher effort for hard modelling or audits, Haiku and low effort for idle or simple teams) and tells the CEO what changed.
+- The COO is the advisor tool, not a session. The CPTO batches approvals (one advisor call per merge batch) to keep calls fast.
+- Held-out evaluation sets belong to QA and stay private. Never quote held-out test terms to the team being evaluated; relay only the class of failure. The held-out score is the headline number.
 - Only one open PR may touch `engine.py` at a time. Data Science decides changes to how scores and vibes are computed; Backend decides data flow, API and wiring; for a change that is both, Data Science leads and the CPTO arbitrates.
 - Security findings are private until fixed: never in commits, branch names, PR titles or bodies, issues or docs (the repo is public). Fixes get neutral PR titles; a write-up lands only after the fix is merged.
 - Every PR is verified by the QA team before the CPTO merges it. QA reports on security-fix PRs go to the CPTO only, never into public PR comments.
