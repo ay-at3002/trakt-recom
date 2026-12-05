@@ -4,7 +4,7 @@ Recom is a personal recommendation system on top of a Trakt account. It reads yo
 history, builds a time-decayed taste profile, and serves many recommendation strategies as rows (the way a
 streaming home page does), with feedback, an insights dashboard, and tiered data freshness.
 
-Version 0.9.0 (`VERSION`). This document describes the code as it ships; where a number was measured earlier and
+Version 0.10.0 (`VERSION`). This document describes the code as it ships; where a number was measured earlier and
 not re-run when this file was last revised, it says so. Anything that could not be checked is marked UNVERIFIED.
 
 ## 1. Goals and non-goals
