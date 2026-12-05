@@ -27,6 +27,34 @@ Two limits of `bin/vibe-eval` (the dev set): it does not pass `text_words`, so t
 is covered only by unit tests (one of them engine-level); and it orders equal-weight tags by `tag_counts` from Trakt's
 public lists, while the app orders them by the counts of its own candidate pool, so the tags the app shows can differ.
 
+## Update: title-level audit and specific reads
+
+QA labelled the top 10 titles of the vibe row for 12 vibes (movies): P@10 0.55, 54 titles not fit. 35 of the 54 came
+from the vibe being read too broadly through ONE tag at FIT or more: heist -> `crime` (a regression from the genre-word
+mood merge), documentary -> `docudrama`, meditative -> `psychological-drama`, dreamy -> `surreal`, hopeful ->
+`coming-of-age`. 19 came from noisy or conflicting title tags (a matching problem, next proposal), and a few from too
+few candidates (Backend).
+
+Fix: a broad genre word ("romance", "crime", "action", ...) still adds its mood's 3 strongest tags; a specific tag that
+is also a mood word ("heist", "spy", "detective") adds its mood's related tags scaled to 0.45 x weight, below FIT, so a
+title fits it only through the tag itself; broad genres (`BROAD_GENRES`) are never merged into another word. On main,
+10 words broke that rule (heist, gangster, mafia -> crime; detective -> mystery; haunting, nightmare -> horror;
+suspense -> thriller; magic -> fantasy; children -> family; cartoon -> animation); a test now checks every such word.
+"documentary" has its own mood with `docudrama` at 0.4; the three broad mood tags are below FIT.
+
+Two words name a broad genre in other words, so they keep it (`SAME_AS`): "children" keeps `family`, "cartoon" keeps
+`animation` (QA's re-label found them at 0 and 4 titles without it).
+
+**QA re-label on the first version (b104c11):** title P@10 0.55 -> 0.70 over the 12 vibes (heist 0.1 -> 1.0,
+documentary 0.2 -> 1.0, dreamy 0.4 -> 0.75, hopeful 0.5 -> 0.5 with a new list, meditative 0.3 -> no matches, counted
+0). Held-out v2 recall 0.575 -> 0.579, P@3 0.515 -> 0.520; v3 recall flat, P@3 0.583 -> 0.567, P@6 flat. "meditative"
+now finds nothing in the movie pool: the tags that mean it (slice-of-life, iyashikei) are rare on movies, and the one
+that matched (psychological-drama) brought crime dramas. An honest empty row instead of wrong titles; the open question
+is for the noisy-tags proposal.
+
+Dev set (secondary; its labels include broad genres such as `crime` for heists, which the title audit showed are
+wrong): recall 0.791 -> 0.783, P@3 0.690 -> 0.683, P@6 0.441 -> 0.437.
+
 ## Update: formats and situations (proposal 03, QA class c)
 
 20 hand-written lexicon entries (code, no data file, no loader; approved by the COO in that form): 7 formats (standup,

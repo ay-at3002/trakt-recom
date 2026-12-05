@@ -10,6 +10,15 @@ The version in the top entry must equal the `VERSION` file (a test enforces this
 Vibe understanding: the vibe box now reads moods, phrases, subjects, formats, situations and several vibes at once, and the page
 shows how each vibe was read.
 
+### Fixed
+- Vibes that let in wrong titles through one broad tag (found by a title-level audit): "heist" listed every crime title
+  (it pulled in `crime` at full weight since the genre-word change), "documentary" listed biopics (`docudrama` led),
+  "meditative" crime dramas (`psychological-drama`), "dreamy" horror and war films (`surreal`), "hopeful" teen and
+  action films (`coming-of-age`). A specific tag that is also a mood word now fits only its own titles; its related
+  tags still show and rank, below the fit line; broad genres are never merged into it. "documentary" has its own mood,
+  and the three broad mood tags are below the fit line. "children" and "cartoon" still mean family and animation.
+  Title-level fit on 12 audited vibes: 0.55 -> 0.70 (QA). **Data:** none.
+
 ### Added
 - Vibe understanding. The vibe box takes several vibes separated by commas (also `;`, `/`, `+`, `|` and the words "and" and "but"),
   up to 6 with the chips. Each vibe is read as an exact Trakt tag ("dark comedy" -> `dark-comedy`), a mood ("scary" -> horror and
