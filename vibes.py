@@ -234,13 +234,14 @@ def _typo_kind(a, b):
     return "edit" if short[i:] == long_[i + 1:] else None
 
 
-def _correct(w, known):
+def _correct(w, known, keep=frozenset()):
     """A misspelt word -> the known word one typo away ("scray" -> "scary", "horor" -> "horror"), else the word itself.
     One typo = Damerau-Levenshtein distance 1, same first letter, and long enough that a real word is unlikely to be
     one typo from another: TYPO_SWAP_LEN letters for a swap, TYPO_EDIT_LEN (the longer word) for anything else. Words
     already understood are never changed. The pool is the lexicon's one-word aliases (tried first) and the words inside
-    tags. Pure stdlib, no model."""
-    if len(w) < TYPO_SWAP_LEN or w in FILLER or not w.isalpha() or _knows(w, known):
+    tags. A word in `keep` (the words of the catalogue's titles, taglines and overviews) is a real word, never a typo:
+    "stone" stays "stone", not "stoner". Pure stdlib, no model."""
+    if len(w) < TYPO_SWAP_LEN or w in FILLER or not w.isalpha() or w in keep or _knows(w, known):
         return w
     aliases = sorted(a for a in LEXICON if "-" not in a and a[:1] == w[0])
     parts = sorted({p for t in known for p in t.split("-") if p[:1] == w[0]} - set(aliases))
@@ -264,11 +265,11 @@ _SEPARATORS = r"[,;/+|]|(?<![a-z0-9-])(?:and|but)(?![a-z0-9-])"  # "eerie but wa
 MAX_PHRASE = 4  # words in the longest tag or lexicon phrase tried when segmenting
 
 
-def _segment(part, known):
+def _segment(part, known, keep=frozenset()):
     """Text with no explicit separator ("scary feel good") -> units, longest match first: an exact multi-word tag or
     lexicon phrase, else a single word. Filler is dropped; words that resolve to nothing are grouped into ONE keyword
     vibe at the end, not one vibe per word."""
-    words_, units, loose, i = [_correct(w, known) for w in part.split()], [], [], 0
+    words_, units, loose, i = [_correct(w, known, keep) for w in part.split()], [], [], 0
     while i < len(words_):
         for n in range(min(MAX_PHRASE, len(words_) - i), 1, -1):
             if "-".join(words_[i:i + n]) in known or "-".join(words_[i:i + n]) in LEXICON:
@@ -287,16 +288,17 @@ def _segment(part, known):
     return units + ([" ".join(loose)] if loose else [])
 
 
-def split_vibes(text, chips=(), known=None):
+def split_vibes(text, chips=(), known=None, keep=frozenset()):
     """The vibes in the text box (comma, semicolon, slash, plus, ' and ' or ' but ' separated) followed by the chips.
     With none of those separators the text is segmented greedily instead (see `_segment`).
-    `known` is the set of tags to protect from the " and " split and to segment by; default: the lexicon's tags."""
+    `known` is the set of tags to protect from the " and " split and to segment by; default: the lexicon's tags.
+    `keep`: words never typo-corrected (see `_correct`)."""
     known = KNOWN_TAGS if known is None else known
     text = _protect_tags((text or "").lower(), known)
     if re.search(_SEPARATORS, text):
         parts = [p for p in (_norm(p) for p in re.split(_SEPARATORS, text)) if p]
     else:
-        parts = _segment(_norm(text), known)
+        parts = _segment(_norm(text), known, keep)
     out, seen = [], set()
     for p in parts + [_norm(c) for c in chips if c]:
         if p and p not in seen:
@@ -310,8 +312,11 @@ def _merge(into, tags, scale=1.0):
         into[t] = max(into.get(t, 0.0), w * scale)
 
 
-def resolve(vibe, vocab):
-    """One vibe -> {"text", "tags": {tag: weight}, "keywords": [...]}. `vocab` is the set of tags in the catalogue."""
+def resolve(vibe, vocab, keep=frozenset(), freq=None):
+    """One vibe -> {"text", "tags": {tag: weight}, "keywords": [...]}. `vocab` is the set of tags in the catalogue,
+    `keep` the words never typo-corrected, `freq` {tag: titles carrying it}. The tags come back ordered by catalogue
+    frequency (most titles first), then general before specific, then lexicon order: `summary` shows equal-weight tags
+    in this order, so "scary" leads with `horror`, which many titles carry, not `haunting`, which few do."""
     tags, keywords = {}, set()
     ordered = sorted(vocab)  # tag order (and so the summary's tie-break) must not depend on the hash seed
     hyph = vibe.replace(" ", "-")
@@ -321,7 +326,7 @@ def resolve(vibe, vocab):
         _merge(tags, LEXICON[hyph]["tags"])
         keywords |= set(LEXICON[hyph]["keywords"])
     else:
-        words = [_correct(w, vocab) for w in vibe.replace("-", " ").split() if w not in FILLER]
+        words = [_correct(w, vocab, keep) for w in vibe.replace("-", " ").split() if w not in FILLER]
         # adjacent word pairs first, so "feel good", "true story" and "slow burn" resolve as phrases
         i = 0
         while i < len(words):
@@ -353,17 +358,24 @@ def resolve(vibe, vocab):
         for v in ordered:
             if v != t and t in v.split("-") and "-" not in t:
                 tags[v] = max(tags.get(v, 0.0), w * FAMILY)
+    freq = freq or {}
+    pos = {t: i for i, t in enumerate(tags)}
+    tags = dict(sorted(tags.items(), key=lambda kv: (-freq.get(kv[0], 0), kv[0].count("-"), pos[kv[0]])))
     return {"text": vibe, "tags": tags, "keywords": sorted(keywords)}
 
 
 KNOWN_TAGS = frozenset(t for _, tags, _ in _MOODS for t in tags)
 
 
-def resolve_all(text, chips, vocab):
-    """`vocab`: tags seen in the catalogue. Lexicon tags are added so a known tag ("zombie") resolves even when no
-    candidate carries it right now; the summary then reports zero matches instead of guessing."""
+def resolve_all(text, chips, vocab, text_words=frozenset()):
+    """`vocab`: tags seen in the catalogue, as a set or as {tag: number of titles carrying it} (the counts order
+    equal-weight tags). `text_words`: words of the catalogue's titles, taglines and overviews (`words`), never
+    typo-corrected. Lexicon tags are added so a known tag ("zombie") resolves even when no candidate carries it right
+    now; the summary then reports zero matches instead of guessing."""
+    freq = dict(vocab) if isinstance(vocab, dict) else {}
     vocab = set(vocab) | KNOWN_TAGS
-    return [resolve(v, vocab) for v in split_vibes(text, chips, vocab)]
+    keep = frozenset(text_words)
+    return [resolve(v, vocab, keep, freq) for v in split_vibes(text, chips, vocab, keep)]
 
 
 def words(text):
@@ -387,7 +399,7 @@ def summary(resolved, matches):
     """What the UI shows: each vibe, the tags it was read as (strongest first) and how many titles fit it."""
     out = []
     for r, n in zip(resolved, matches):
-        order = {t: i for i, t in enumerate(r["tags"])}  # ties keep the lexicon's order: "horror" before "haunting"
-        top = sorted(r["tags"].items(), key=lambda kv: (-kv[1], kv[0].count("-"), order[kv[0]]))[:6]  # general tag first
+        order = {t: i for i, t in enumerate(r["tags"])}  # ties keep resolve's order: frequent, then general, then lexicon
+        top = sorted(r["tags"].items(), key=lambda kv: (-kv[1], order[kv[0]]))[:6]
         out.append({"text": r["text"], "tags": [t for t, _ in top], "keywords": r["keywords"][:4], "matches": n})
     return out

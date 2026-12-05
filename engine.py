@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 import urllib.parse
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -554,8 +555,9 @@ def recommend(kind, halflife_days=365, vibe_text="", vibe_chips=(), refresh=Fals
     guard_keys, guard_ids = _guard_identities(data, fb)
     leaked = set()
     if vibe_on:
-        vocab = set().union(*(_tags(e["item"]) for e in pool.values())) if pool else set()
-        resolved[:] = vibes.resolve_all(vibe_text, vibe_chips, vocab)
+        vocab = Counter(t for e in pool.values() for t in _tags(e["item"]))  # tag -> titles: orders equal-weight tags
+        text_words = set().union(*(_vibe_words(e["item"]) for e in pool.values())) if pool else set()  # never "corrected"
+        resolved[:] = vibes.resolve_all(vibe_text, vibe_chips, vocab, text_words)
         live = [r for r in resolved if any(vibes.score(_tags(e["item"]), _vibe_words(e["item"]), [r]) >= vibes.FIT for e in pool.values())]
         vibe_on = bool(live)
         total_w = W_AFFINITY + W_QUALITY + W_SOURCE + (W_VIBE if vibe_on else 0) + (W_FEEDBACK if fb_on else 0)

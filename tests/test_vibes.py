@@ -259,6 +259,23 @@ class TypoAndGapTest(unittest.TestCase):
         self.assertIsNone(vibes._typo_kind("scary", "scary"))
         self.assertIsNone(vibes._typo_kind("ab", "abcd"))
 
+    def test_a_word_from_catalogue_text_is_never_corrected(self):
+        known = vibes.KNOWN_TAGS | {"stoner-comedy"}
+        self.assertEqual(vibes._correct("stone", known), "stoner")  # one typo away, and long enough
+        self.assertEqual(vibes._correct("stone", known, keep={"stone"}), "stone")
+        r = vibes.resolve_all("stone age", [], VOCAB | {"stoner-comedy"}, text_words={"stone", "age", "the"})
+        self.assertFalse(any("stoner" in t for x in r for t in x["tags"]), r)
+        self.assertEqual(vibes.resolve_all("horor", [], VOCAB, text_words={"stone"})[0]["tags"].get("horror"), 1.0)
+
+    def test_equal_weight_tags_are_shown_most_frequent_first(self):
+        vocab = {"horror": 100, "haunting": 3, "possession": 40, "supernatural-horror": 50}
+        tags = vibes.summary(vibes.resolve_all("scary", [], vocab), [0])[0]["tags"]
+        self.assertEqual(tags[:4], ["horror", "supernatural-horror", "possession", "haunting"])
+        vocab["haunting"] = 500  # the counts decide, not the names
+        self.assertEqual(vibes.summary(vibes.resolve_all("scary", [], vocab), [0])[0]["tags"][0], "haunting")
+        # a set (no counts) still works: general before specific, then lexicon order
+        self.assertEqual(vibes.summary(vibes.resolve_all("scary", [], set(vocab)), [0])[0]["tags"][0], "horror")
+
     def test_but_separates_vibes_like_and(self):
         self.assertEqual(vibes.split_vibes("eerie but warm"), ["eerie", "warm"])
         self.assertEqual(vibes.split_vibes("scary but funny"), ["scary", "funny"])
@@ -449,6 +466,13 @@ class VibeRecommendTest(unittest.TestCase):
         self.assertEqual([v["text"] for v in res["vibe"]], ["sword-and-sorcery"])
         self.assertEqual(res["vibe"][0]["tags"][0], "sword-and-sorcery")
         self.assertEqual(res["vibe"][0]["matches"], 6)
+
+    def test_stone_age_is_not_read_as_stoner_when_the_catalogue_says_stone(self):
+        cave = [item(700 + i, f"Cave {i}", subs=("history",)) for i in range(3)]
+        cave[0]["overview"] = "A stone age tribe fights to survive."
+        stoner = [item(720 + i, f"Bud {i}", genres=("comedy",), subs=("stoner-comedy",)) for i in range(6)]
+        vibe = self.recommend(cave + stoner, text="stone age")["vibe"]
+        self.assertFalse(any("stoner" in t for v in vibe for t in v["tags"]), vibe)
 
     def test_no_vibe_means_empty_summary_and_no_row(self):
         res = self.recommend(self.horror_titles())

@@ -7,6 +7,13 @@ The version in the top entry must equal the `VERSION` file (a test enforces this
 
 ## Unreleased
 
+### Changed
+- Vibe tags of equal weight are shown most common first (by how many candidate titles carry them), then general before
+  specific. A word that appears in any candidate's title, tagline or overview is never typo-corrected, so "stone age" is no
+  longer read as `stoner-comedy`. `engine.recommend` passes tag counts and catalogue words to `vibes.resolve_all`.
+  `tests/data/vibe_eval.json` gains `tag_counts` from Trakt's public lists. Dev set recall 0.781 -> 0.775 (neutral; rare
+  tags such as `haunting` drop out of the top 6); held-out re-baseline by QA. **Data:** none.
+
 ### Added
 - Vibe typo tolerance and lexicon gaps. A word one typo away from a known word is read as that word (Damerau-Levenshtein
   distance 1, same first letter; a swap from 5 letters, "scray" -> scary; an added, dropped or changed letter from 6, "horor"
