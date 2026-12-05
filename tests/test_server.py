@@ -465,6 +465,18 @@ class ServerTest(unittest.TestCase):
                 self.assertRegex(text[m.start():i], r"X-Recom|API_HEADERS", f"{name}: {text[m.start():m.start() + 70]}")
         self.assertGreaterEqual(found, 7)  # status, recs, insights, search, feedback in app.js; status and recs in index.html
 
+    def test_vibe_inputs_are_capped(self):
+        seen = {}
+        self.patch(engine, "recommend", lambda kind, **kw: seen.update(kw) or {"rows": [], "profile": {}, "hidden": [], "chips": [],
+                                                                                "profile_url": None, "metrics": {}, "vibe": []})
+        chips = ",".join(["x" * 500] + [f"c{i}" for i in range(20)])
+        status, _ = self.get_json(f"/api/recs?kind=shows&vibe={'v' * 1000}&chips={chips}")
+        self.assertEqual(status, 200)
+        self.assertEqual(len(seen["vibe_text"]), 200)
+        self.assertEqual(len(seen["vibe_chips"]), 10)
+        self.assertEqual(seen["vibe_chips"][0], "x" * server.MAX_CHIP)
+        self.assertTrue(all(len(c) <= server.MAX_CHIP for c in seen["vibe_chips"]))
+
     def test_same_origin_requests_pass(self):
         for headers in ({"Sec-Fetch-Site": "same-origin"}, {"Sec-Fetch-Site": "none"}, {"Origin": server.ORIGIN}, {}):
             self.assertEqual(self.req("GET", "/api/recs", headers=headers)[0].status, 200, headers)
