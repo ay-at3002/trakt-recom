@@ -16,7 +16,7 @@ tagline and overview at a lower weight. A title's vibe score is the mean, over y
 that fit all of them rank first. The "Matches your vibe" row only lists titles that fit at least one vibe and is left out when fewer
 than four fit, so it is never padded with unrelated titles; it is built before the top picks, so top picks cannot empty it, and it is shown first when a vibe matches something, so the first title is the best vibe match. A vibe
 nothing matches is listed with 0 titles ("meditative" can show nothing for movies today, because the tags that mean it are rare there) and does not change any score. The page shows how each vibe was read (the tags and how many titles
-fit) in plain words, also for chips on their own; screen readers get one spoken summary after you stop typing, not one per keystroke. A title says "Fits your vibe: scary, funny" or "Vibe match N%". Everything is local; nothing is sent anywhere.
+fit) in plain words, also for chips on their own; screen readers get one spoken summary after you stop typing, not one per keystroke. While the server is still finding more titles for a thin vibe the page says "Still looking for more titles that fit", asks again after a few seconds (twice at most) and tells screen readers once. A title says "Fits your vibe: scary, funny" or "Vibe match N%". Everything is local; nothing is sent anywhere.
 
 Recom never writes to your Trakt account. Like, not for me and already seen are stored locally in `feedback.json`.
 

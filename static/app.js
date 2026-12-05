@@ -36,6 +36,7 @@ function app() {
     density: document.documentElement.dataset.density || "comfortable",
     collapsed: stored("collapsed", {}),   // widget id -> true when collapsed
     insightIds: INSIGHT_IDS,
+    filling: false, fillTries: 0, fillGaveUp: false, fillSay: "", fillTimer: null,   // thin vibe being filled in the background
     vibe: "", chips: [], vibeInfo: [], vibeSay: "",   // vibeInfo: how the server read each vibe; vibeSay: its spoken summary
     memoryIdx: stored("memoryIdx", 2),
     memoryLabels: MEMORY_LABELS,
@@ -223,8 +224,15 @@ function app() {
     },
 
     // quiet: refetch without touching the loading state (used after feedback, so nothing dims or flickers)
-    async load({ refresh = false, fresh = false, quiet = false } = {}) {
+    get fillLine() {
+      if (!this.filling) return "";
+      return this.fillGaveUp ? "Still looking in the background. Check back in a minute for more." : "Still looking for more titles that fit\u2026";
+    },
+
+    async load({ refresh = false, fresh = false, quiet = false, fill = false } = {}) {
       store("memoryIdx", this.memoryIdx);
+      clearTimeout(this.fillTimer);
+      if (!fill) { this.fillTries = 0; this.fillGaveUp = false; this.fillSay = ""; }   // only a re-ask keeps the count
       if (this.ctrl) this.ctrl.abort();           // drop the stale in-flight request
       const ctrl = this.ctrl = new AbortController();
       const kind = this.kind;
@@ -253,11 +261,23 @@ function app() {
         if (kind === this.kind) this.apply(res);
         if (wasEmpty && !quiet && this.rows.length) this.loadStatus = "Recommendations loaded";
         this.lastLoad = Date.now();
+        if (kind === this.kind) this.askAgain(res);
       } catch (e) {
         if (e.name !== "AbortError") { this.vibeInfo = []; this.error = `Couldn't load recommendations: ${e.message}. Check your connection and try again.`; }
       } finally {
         if (ctrl === this.ctrl) { this.loading = false; this.slow = false; clearTimeout(this.slowTimer); }
       }
+    },
+
+    // The server is fetching more titles for a thin vibe (res.filling): ask again in a few seconds, at most twice,
+    // and speak up once. A change of kind or vibe cancels this, because load() clears the timer.
+    askAgain(res) {
+      this.filling = res.filling === true;
+      if (!this.filling) return;
+      if (!this.fillTries) this.fillSay = "Still looking for more titles that fit your vibe.";   // one announcement
+      if (this.fillTries >= 2) { this.fillGaveUp = true; return; }
+      this.fillTries++;
+      this.fillTimer = setTimeout(() => this.load({ quiet: true, fill: true }), 4000);
     },
 
     async loadInsights() {
