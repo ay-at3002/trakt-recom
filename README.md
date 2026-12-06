@@ -53,7 +53,7 @@ Type what you feel like watching into the vibe box.
 - A **"Matches your vibe"** row appears first when enough titles fit, and the page tells you how it read each vibe.
 - If a vibe fits few titles, Recom **fetches more from Trakt in the background** and says it is still looking.
 - If nothing fits, it says so instead of showing unrelated titles.
-- Only tag names, never your words, are ever sent to Trakt, and only for that background fetch.
+- Vibe text never leaves your machine; for the background fetch only tag names are sent. (The header title search does send its text to Trakt.)
 
 | You type | Recom reads it as |
 |---|---|
@@ -122,6 +122,7 @@ Every option and what each script checks: [docs/REFERENCE.md](docs/REFERENCE.md#
 - Recom's own code and docs are under the [MIT licence](LICENSE). Bundled files (Alpine.js, Figtree) keep their own; see `static/notices.txt`.
 - Trakt's rules still apply: register your own Trakt app and use Recom for personal, non-commercial use.
 - Recom is not endorsed by Trakt. It holds no Trakt posters or data, and you should not commit or share cached Trakt data.
+- Use is personal and non-commercial under Trakt's terms; don't use the Trakt logo as Recom's identity (see [COMPLIANCE.md](docs/product/COMPLIANCE.md)).
 - Details and open questions: [docs/product/COMPLIANCE.md](docs/product/COMPLIANCE.md).
 
 ## Contributing
