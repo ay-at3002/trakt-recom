@@ -1,0 +1,137 @@
+# Reference: setup details, scripts, privacy and troubleshooting
+
+The [README](../README.md) is the short tour. This page keeps the longer detail that used to live there. Vibe search details are in
+[VIBES.md](VIBES.md); the code design is in [LLD.md](LLD.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Requirements
+
+- Python 3.10 or later (standard library only, no `pip install`). Developed and tested on 3.13.9. The 3.10 floor is inferred from the
+  single-argument `traceback.print_exception` calls in `server.py` and has not been tried on 3.10 (UNVERIFIED).
+- A Trakt account and a Trakt API application (client id only; there is no client secret).
+- A browser (see Supported browsers).
+- Optional: Node.js and git, only for the JS tests and `bin/check` (the secrets guard needs git). The JS tests were run on Node 22.17.1;
+  no older version was tried (UNVERIFIED).
+
+## Setup in detail
+
+1. Create an app at https://trakt.tv/oauth/applications. Set the redirect URI to exactly
+   `http://localhost:5173/callback` (the port and URI are hard-coded in `server.py` and `trakt.py`).
+2. Create a file named `.env` in the repo root with one line. The line must start with `TRAKT_CLIENT_ID=`
+   (no quotes, no `export`):
+
+   ```
+   TRAKT_CLIENT_ID=your_client_id
+   ```
+3. Start the server and open http://localhost:5173, then choose **Connect Trakt**:
+
+   ```bash
+   python3 server.py          # foreground
+   bin/recom start            # or in the background, see below
+   ```
+
+### Sync and caching
+
+The first sync can take up to about 20 seconds (measured at 12 to 15 s on one account, before the watchlist and box office fetches were
+added). After that the cache in `cache/` is kept, so a restart costs one Trakt call (the activity check) plus any tier that has gone
+stale: the catalog tier after 30 minutes, your history after 6 hours or when Trakt reports new activity, related titles and cast after
+24 hours. While the server runs, a background poller checks Trakt's activity marker every 60 seconds, and the page re-checks it when you
+return to the tab after 30 seconds, so titles you just watched drop out of the rows.
+
+### Addresses
+
+Use `http://localhost:5173` or `http://127.0.0.1:5173`. The server listens on IPv4 loopback only, so nothing on your network can reach
+it and `http://[::1]:5173` is refused. A request that carries any other `Host` header gets HTTP 403 by design (a defence against DNS rebinding).
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `bin/recom start` | Starts `python3 -B server.py` in the background under `umask 077`. Writes `.run/recom.pid` and `.run/recom.log` (the log is rotated to `recom.log.1` at start when it is over 5 MB). Refuses to start if `.env` is missing or port 5173 is in use, and waits up to 20 s for the port to answer. |
+| `bin/recom stop`, `status` | Check that the pid file belongs to this repo's `server.py` first (a stale pid file is removed and nothing is signalled), then stop (waiting up to 5 s) or report pid and version. |
+| `bin/recom logs`, `logs -n N` | Follow the log, or print the last N lines and return. |
+| `bin/recom backup` | Copies `feedback.json` (the only data Recom cannot rebuild) to `~/Backups/recom/` (override with `RECOM_BACKUP_DIR`), mode 0600, keeps the last 5. Refuses a directory inside the repo and refuses a file that Recom itself would not load (corrupt, malformed or newer), so a bad file never replaces a good backup. |
+| `bin/check`, `bin/check py`, `js`, `secrets` | Pre-commit checks, stopping at the first failure: Python tests plus a compile check (`py`), `node --check` on the JS files plus the JS unit tests (`js`), and a secrets guard (`secrets`; needs `git`). With no argument it runs all three (needs `node` and `git`). The guard fails if a secret-named file (`.env*`, `tokens*.json`, `feedback.json*`, `*.pem`, `*.bak`, `*.tmp`, `cache/`, `.run/`) is tracked, staged, or untracked and not ignored, and checks that nine sample paths are git-ignored. It then scans the staged diff and fails if it contains the Trakt client ID from `.env`, an OAuth token, or something shaped like an API key. Last, it warns (without failing) when code under `*.py`, `static/` or `bin/` is staged without a `README.md` change. It does not scan git history. The test runs get no `GIT_*` environment variables (git sets `GIT_DIR` and `GIT_INDEX_FILE` while a hook runs, and temp-repo tests that inherited them acted on the real repo); the compile check includes `vibes.py`; in a linked worktree (no `.env` of its own) the client-ID scan reads the main worktree's `.env`. |
+| `bin/vibe-eval`, `--json`, `--min-recall X` | Offline evaluation of vibe understanding (standard library, no network, no cache): runs `vibes.resolve_all` on the 42 hand-labelled terms in `tests/data/vibe_eval.json` (moods, phrases, multi-vibes, plurals, typos, words outside the lexicon) and prints, per term and overall, whether it resolved, recall and precision of the tags the UI would show (top 6 per vibe) against the labels, P@3 and P@6 (labelled tags among each vibe's first 3 or 6, over 3 or 6), and the terms that resolve to nothing. A unit test keeps overall recall above a floor. Results and the decision on Laya: `docs/product/VIBE_EVAL.md`. |
+| `bin/vibe-eval-laya` | Research probe, not used by the app or the tests: asks the local Laya classifier (needs `/opt/anaconda3` with the `laya` package) to pick a genre family for the same terms and prints accuracy, load time, latency and memory. The server never imports Laya. |
+| `bin/check install-hook` | Installs `bin/check` as the git pre-commit hook; refuses to overwrite an existing hook. |
+
+`.run/`, `cache/`, `tokens.json`, `feedback.json` and the other local files are in `.gitignore`.
+
+## Tests
+
+```bash
+python3 -B -m unittest discover -s tests     # 278 tests, offline, about 12 s
+node --test tests/js/*.test.js               # 73 tests, no npm packages
+bin/check                                    # both, plus compile check and secrets guard
+```
+
+Use the glob form for Node: `node --test tests/js/` (a directory) fails with `MODULE_NOT_FOUND` on Node 22. No test touches the network. There is no automated
+end-to-end browser test.
+
+Counts at the time of the 0.11.0 docs update: 278 Python tests and 73 JS tests pass (the unittest run prints the current number).
+
+## Supported browsers
+
+Only one engine has been exercised: the Chromium in the development app (exact version not recorded). The minimums
+below are the compatibility audit's conservative recommendation (`docs/product/BROWSER_COMPAT.md`) and are all
+UNVERIFIED (taken from background knowledge, not checked against caniuse, and not tested in these browsers):
+
+- Chrome and Edge 120 or later (UNVERIFIED)
+- Firefox 121 or later (UNVERIFIED)
+- Safari 17 or later, macOS and iOS (UNVERIFIED; the audit expects Safari 18 or later to render everything)
+
+Phones and tablets are not a target. The server listens on `localhost` only.
+
+## Privacy in detail
+
+What contacts the network:
+
+- **`api.trakt.tv`**, from the Python server only: your history, ratings, watchlist, Trakt's recommendations and
+  related titles, search text you type in the header search box, and the OAuth token exchange. Requests carry your
+  client id and your access token. Recom only reads from Trakt; the only POSTs it sends are OAuth token calls.
+  One more request shape (public, tokenless, tag names only) fetches extra titles for thin vibes; see [Background fill in VIBES.md](VIBES.md#background-fill-for-thin-vibes).
+- **`trakt.tv`**, from your browser: the OAuth sign-in page when you choose Connect Trakt, and any link you click
+  (Open on Trakt, your profile, actor pages), which opens in a new tab.
+- **Trakt's poster and artwork CDN** (`*.trakt.tv`), from your browser: poster, fanart and logo images. The page's
+  Content-Security-Policy allows images only from itself, `*.trakt.tv` and `data:`, and sends no Referer.
+
+The local API: Recom assumes one user on a machine they control. The server answers on `localhost` only and checks the
+Host and Origin of each request. Every `/api/*` request (the page's own fetches send it) must also carry an
+`X-Recom: 1` header; a request without it gets a 403, so `curl localhost:5173/api/recs` needs `-H 'X-Recom: 1'`. Anything
+else running as you on the same machine can still call the API; that is outside what a local-first tool protects against.
+Outbound requests to Trakt do not follow redirects, so your token and client id are only ever sent to `api.trakt.tv`.
+
+What does not:
+
+- No analytics, telemetry or event log (a local event log is planned, not built).
+- No CDN scripts or fonts: Alpine.js 3.14.1 and the Figtree font are served from `static/`. The page's
+  `connect-src` is `'self'`, so scripts on the page can only call the local server.
+- Nothing is written to your Trakt account.
+
+What is stored locally (all gitignored): `.env`, `tokens.json` (mode 0600), `feedback.json` (and `feedback.json.v<N>.bak`, written only
+before a schema migration), `cache/` (directory 0700, files 0600), and `.run/` (pid file and log; the log holds server error output). In your browser's localStorage: theme, density, collapsed panels, last view, last kind and
+taste memory.
+
+Recom uses Trakt but is not endorsed or certified by Trakt. Licences for the bundled files are in
+`static/notices.txt` (also linked from the About dialog).
+
+## Troubleshooting
+
+| Symptom | Cause |
+|---|---|
+| "Login failed or expired" page | The sign-in was cancelled, took longer than 10 minutes, or the server restarted in between (pending sign-in states live in memory). Choose Try again. |
+| Connect screen reappears | Trakt rejected the token refresh (HTTP 400 or 401), or `tokens.json` is unreadable. Sign in again. A network blip is not a logout: the app keeps working and retries. |
+| "server not configured" | `.env` is missing. |
+| Wrong host gives 403 | Open the app at `localhost:5173` or `127.0.0.1:5173`. |
+| Liking or hiding a title fails with "Couldn't save feedback" | `feedback.json` may be corrupt, have a malformed entry, or come from a newer Recom (the API answers HTTP 500 "feedback.json is unreadable"; the page shows only its generic toast). The file is never overwritten. Recommendations still load, but without your feedback, and the page does not say so (`/api/recs` reports it in `metrics.feedback_error`). Copy a backup made earlier by `bin/recom backup` over `feedback.json`. |
+| "feedback limit reached" (HTTP 409) | At most 5000 feedback entries per kind. Clear some entries (undo, or restore from the hidden titles list). |
+| `bin/recom start` says the port is in use | Another process holds port 5173; the port is fixed. `lsof -nP -iTCP:5173 -sTCP:LISTEN` shows it. |
+| `bin/check` stops at the Python tests | A test failed. Run `python3 -B -m unittest discover -s tests` to see which, and fix it before committing. |
+
+## Contributing
+
+- Branch from `main` (`feat/...`, `fix/...`, `chore/...`), push the branch and open a pull request into `main`. Keep `main` releasable.
+- Run `bin/check install-hook` once per clone. The hook runs `bin/check` on every commit: tests, the secrets guard, a scan of the
+  staged diff for the client ID, tokens and API keys, and a reminder when code changes without a README update.
+- Never commit `.env`, `tokens*.json`, `feedback.json`, `cache/` or `.run/`. They are git-ignored and the hook refuses them.
+- Update this README in the same change whenever behaviour, setup, scripts or endpoints change.
