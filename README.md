@@ -213,6 +213,7 @@ scheme is an open trade-dress question (see `docs/product/COMPLIANCE.md`).
 
 - [Architecture, scope freeze and plan](docs/ARCHITECTURE.md)
 - [Low-level design](docs/LLD.md)
+- [QA checklist](docs/product/QA_CHECKLIST.md) (what QA runs on every PR, including browser acceptance)
 - [Standout feature proposals](docs/product/STANDOUT_FEATURES.md) (14 ideas, top 5 ranked, and what to build first)
 - [Release briefs](docs/product/releases/) and the release scoping process (`docs/product/PROGRAM.md` section 12)
 - [Changelog](CHANGELOG.md) and the product docs in `docs/product/` (decision log, operations runbook, release gates)
